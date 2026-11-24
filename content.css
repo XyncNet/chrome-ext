@@ -5,7 +5,7 @@
 .trade-list__main > :not(.trade-list__wrapper, .p2p-home__skeleton),
 .security-notice__announcement,
 .new-user-ads-carousel-row,
-tr.new-user-ads,
+.trade-list tr.new-user-ads,
 thead .moly-tag,
 .moly-popover-highlight.moly-popover-show-close,
 .fiat-otc__ad-modal,
