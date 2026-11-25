@@ -30,7 +30,7 @@
   ];
   const saved = JSON.parse(localStorage.getItem(FILTER));
 
-  let ads = []; // current listing in page order: [{id, nick, known, tags, at, cond, pending, upd, masked, txt, names, busy, err}]
+  let ads = []; // current listing in page order: [{id, nick, src, known, tags, at, cond, pending, upd, masked, txt, names, busy, err}]
   let latest = null; // the same as hook.js gave it
   let listing = 0; // latest listing's number: an older one's late reply must not win
   let timer = 0;
@@ -110,7 +110,8 @@
     ad.busy = true;
     ad.err = '';
     render();
-    const { error } = await api(path, { host: location.host, id: ad.id });
+    const load = path === '/ext/ad-load' && ad.src; // an ad the backend doesn't know: where it's to be found
+    const { error } = await api(path, { host: location.host, id: ad.id, ...load });
     ad.busy = false;
     ad.err = error;
     if (error) return render();
@@ -333,7 +334,9 @@
     const { data } = ids.length ? await api('/ext/ad-tags', { host: location.host, ids, fast }) : {};
     if (me !== listing) return;
     // No reply is no news of these ads, not that the backend doesn't know them.
-    ads = data ? list.map((a) => ({ id: a.id, nick: norm(a.nick), known: a.id in data, ...data[a.id] })) : [];
+    ads = data
+      ? list.map((a) => ({ id: a.id, nick: norm(a.nick), src: a.src, known: a.id in data, ...data[a.id] }))
+      : [];
     render();
   }
 

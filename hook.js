@@ -16,11 +16,19 @@
   const post = (msg) => window.postMessage(msg, location.origin);
   // "Fast release" of an ad that sells, "Fast payment" of one that buys: the page reads just that flag.
   const fast = (a) => (a.side ? a.latestReleaseTimeHighlight : a.latestPayTimeHighlight);
+  // What the backend needs to read an ad it doesn't know from Bybit: its maker (masked: userId is
+  // "0") and its direction. Bybit gives an ad's details to its owner alone.
+  const src = (a) => ({
+    maker: +a.userId ? a.userId : a.userMaskId,
+    coin: a.tokenId,
+    cur: a.currencyId,
+    sell: !!a.side,
+  });
 
   function forward(body) {
     try {
       const items = (typeof body === 'string' ? JSON.parse(body) : body)?.result?.items;
-      if (items) post({ xyncAds: onPage() ? items.map((a) => ({ id: a.id, nick: a.nickName, fast: fast(a) })) : null });
+      if (items) post({ xyncAds: onPage() ? items.map((a) => ({ id: a.id, nick: a.nickName, fast: fast(a), src: src(a) })) : null });
     } catch {} // not json (WAF page etc): nothing to show
   }
 
