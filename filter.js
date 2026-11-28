@@ -3,7 +3,6 @@
 // panel outlives pages and tabs, so it follows the active tab: its switches, its loads and the
 // page's every change of state, which content.js reports along with the badge.
 (() => {
-  const BOT = 'XyncPayBot';
   const $ = (id) => document.getElementById(id);
   let tab;
   let draft; // the clicks so far, not applied yet
@@ -93,7 +92,7 @@
     say('Жду подтверждения в Telegram…');
     const start = await chrome.runtime.sendMessage({ path: '/auth/tg-start', body: {} });
     if (start.error) return say(start.error);
-    chrome.tabs.create({ url: `https://t.me/${BOT}?start=login_${start.data.token}` });
+    chrome.tabs.create({ url: `https://t.me/${(await ENV).BOT}?start=login_${start.data.token}` });
     for (;;) {
       await new Promise((r) => setTimeout(r, 2000));
       if (me !== logins) return;
