@@ -134,8 +134,8 @@
     if (ad.cond) res.append(`#${ad.cond}`);
     if (ad.at) res.appendChild(el('time', '', ago(age))).title = `Разобрано ${new Date(ad.at * 1000).toLocaleString()}`;
     else if (ad.known && ad.tags) res.append('нет условия');
-    // never got: in the DB with no text (the agents were refused), or not there and shut from the viewer (`barred`)
-    else if (ad.cond == null && (ad.known || ad.barred)) res.append('условие не получено');
+    // in the DB, its text never got (the agents were refused); an ad not in the DB is another thing, it says nothing
+    else if (ad.known && ad.cond == null) res.append('условие не получено');
     // 🔄 asks the exchange, which gives nothing of an ad its maker shut the viewer out of (hook.js `barred`)
     const action = !ad.known || ad.cond == null
       ? !ad.barred && ['🔄', '/ext/ad-load']
