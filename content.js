@@ -123,8 +123,8 @@
     listed(latest);
   }
 
-  // Where the ad's parse stands, and the way forward: unknown ad → load, not parsed → parse,
-  // parsed long ago → parse again. No condition at all: nothing to do.
+  // Where the ad's parse stands, and the way forward: unknown ad or its condition's text never got (`cond` null) → load,
+  // not parsed → parse, parsed long ago → parse again. "нет условия" only for a text got and empty (`tags` {}, cond #0).
   function status(ad) {
     const res = el('div', STATUS);
     const age = Date.now() / 1000 - ad.at;
@@ -132,8 +132,9 @@
     if (ad.cond) res.append(`#${ad.cond}`);
     if (ad.at) res.appendChild(el('time', '', ago(age))).title = `Разобрано ${new Date(ad.at * 1000).toLocaleString()}`;
     else if (ad.known && ad.tags) res.append('нет условия');
+    else if (ad.known && ad.cond == null) res.append('условие не получено');
     // 🔄 asks the exchange, which gives nothing of an ad its maker shut the viewer out of (hook.js `barred`)
-    const action = !ad.known
+    const action = !ad.known || ad.cond == null
       ? !ad.barred && ['🔄', '/ext/ad-load']
       : ad.tags === null
         ? ['Parse', '/ext/ad-parse']
@@ -148,14 +149,14 @@
   }
 
   // The condition across the page's columns: reading the ad from the exchange again, how long ago that
-  // last was, and the text. Errors too, there's room here. An
-  // ad with no text has nothing to read: the backend refuses it (`Ex.ad_refresh`), so no button.
+  // last was, and the text: "пусто" — got and empty, "не получено" — the exchange never gave it. Errors too, there's
+  // room here.
   function source(row, ad) {
     const isTr = row.tagName === 'TR';
     const res = el(isTr ? 'tr' : 'div', `${BOX} source`);
     const cell = res.appendChild(el(isTr ? 'td' : 'div'));
     if (isTr) cell.colSpan = row.children.length;
-    if (ad.txt && !ad.barred) {
+    if (!ad.barred) {
       const button = cell.appendChild(el('button', '', ad.busy ? '…' : '🔄'));
       button.disabled = ad.busy;
       button.onclick = () => act(ad, '/ext/ad-load');
@@ -163,7 +164,7 @@
     const checked = cell.appendChild(el('time', '', ago(Date.now() / 1000 - ad.upd)));
     checked.title = `Сверено с биржей ${new Date(ad.upd * 1000).toLocaleString()}`;
     if (ad.err) cell.appendChild(el('b', '', ad.err));
-    cell.append(ad.txt || 'пусто');
+    cell.append(ad.cond == null ? 'не получено' : ad.txt || 'пусто');
     return res;
   }
 
