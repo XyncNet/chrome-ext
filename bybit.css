@@ -36,3 +36,9 @@ table:has(.xync-tags) :is(th, td):nth-child(1) { width: 21% !important; }
 table:has(.xync-tags) :is(th, td):nth-child(2) { width: 12% !important; min-width: 0 !important; }
 table:has(.xync-tags) :is(th, td):nth-child(3) { width: 17% !important; min-width: 0 !important; }
 table:has(.xync-tags) :is(th, td):nth-child(4) { width: 36% !important; }
+
+/* Bybit's payment methods in RUB say nothing: our fields of the payment take their place (`bare`, content.js). In other
+   currencies they stay. */
+td:has(> .xync-tags.bare) > :not(.xync-tags) {
+  display: none !important;
+}

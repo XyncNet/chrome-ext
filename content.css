@@ -1,11 +1,6 @@
 /* The parse's tags of the boxes Xync puts on an exchange's P2P listing, the same on every exchange: the page's
    own layout is in bybit.css and htx.css. */
 
-/* The exchange's payment methods, in the cell that has our fields instead. */
-:is(td, .col.payment):has(> .xync-tags) > :not(.xync-tags) {
-  display: none !important;
-}
-
 .xync-tags {
   grid-column: 1 / -1;
   font: 600 12px/22px system-ui, sans-serif;

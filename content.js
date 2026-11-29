@@ -17,7 +17,9 @@
   const STATUS = 'status';
   const MISSES = 20; // × 250 ms: how long a listing's rows are waited for
   // A field's place is its slot here, taken even with nothing in it, so it's the same in every ad.
-  // How the money goes, in the page's payment cell: its methods say nothing in RUB.
+  // How the money goes, in the page's payment cell. Bybit's own methods say nothing in RUB: there they go (`bare`,
+  // bybit.css), elsewhere they stay beside ours.
+  const BARE = (ad) => location.host === 'www.bybit.com' && ad.src?.cur === 'RUB';
   const PAYMENT = ['banks', 'cash_cities', 'from_party', 'to_party', 'trans_type', 'scale', 'ppo', 'fix_amounts'];
   const PAYMENT_CELL = 3;
   // The row's columns: Bybit's are a table's cells, HTX's the children of its `.info-wrapper`.
@@ -132,7 +134,8 @@
     if (ad.cond) res.append(`#${ad.cond}`);
     if (ad.at) res.appendChild(el('time', '', ago(age))).title = `Разобрано ${new Date(ad.at * 1000).toLocaleString()}`;
     else if (ad.known && ad.tags) res.append('нет условия');
-    else if (ad.known && ad.cond == null) res.append('условие не получено');
+    // never got: in the DB with no text (the agents were refused), or not there and shut from the viewer (`barred`)
+    else if (ad.cond == null && (ad.known || ad.barred)) res.append('условие не получено');
     // 🔄 asks the exchange, which gives nothing of an ad its maker shut the viewer out of (hook.js `barred`)
     const action = !ad.known || ad.cond == null
       ? !ad.barred && ['🔄', '/ext/ad-load']
@@ -309,7 +312,7 @@
       const slots = res.appendChild(el(isTr ? 'td' : 'div')).appendChild(el('div'));
       slots.append(...fields.map((field) => (field === STATUS ? status(ad) : slot(ad, field))));
     }
-    const payment = el('div', `${BOX} payment`);
+    const payment = el('div', `${BOX} payment${BARE(ad) ? ' bare' : ''}`);
     payment.append(...PAYMENT.map((field) => slot(ad, field)));
     (cells(row)?.[PAYMENT_CELL] ?? res).append(payment);
     return res;
