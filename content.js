@@ -33,7 +33,7 @@
   ];
   const saved = JSON.parse(localStorage.getItem(FILTER));
 
-  let ads = []; // current listing in page order: [{id, nick, src, known, tags, at, cond, pending, upd, masked, txt, names, busy, err}]
+  let ads = []; // current listing in page order: [{id, nick, src, barred, known, tags, at, cond, pending, upd, masked, txt, names, busy, err}]
   let latest = null; // the same as hook.js gave it
   let listing = 0; // latest listing's number: an older one's late reply must not win
   let timer = 0;
@@ -132,8 +132,9 @@
     if (ad.cond) res.append(`#${ad.cond}`);
     if (ad.at) res.appendChild(el('time', '', ago(age))).title = `Разобрано ${new Date(ad.at * 1000).toLocaleString()}`;
     else if (ad.known && ad.tags) res.append('нет условия');
+    // 🔄 asks the exchange, which gives nothing of an ad its maker shut the viewer out of (hook.js `barred`)
     const action = !ad.known
-      ? ['🔄', '/ext/ad-load']
+      ? !ad.barred && ['🔄', '/ext/ad-load']
       : ad.tags === null
         ? ['Parse', '/ext/ad-parse']
         : ad.at && age > FRESH && ['ReParse', '/ext/ad-parse'];
@@ -154,7 +155,7 @@
     const res = el(isTr ? 'tr' : 'div', `${BOX} source`);
     const cell = res.appendChild(el(isTr ? 'td' : 'div'));
     if (isTr) cell.colSpan = row.children.length;
-    if (ad.txt) {
+    if (ad.txt && !ad.barred) {
       const button = cell.appendChild(el('button', '', ad.busy ? '…' : '🔄'));
       button.disabled = ad.busy;
       button.onclick = () => act(ad, '/ext/ad-load');
@@ -344,7 +345,7 @@
     if (me !== listing) return;
     // No reply is no news of these ads, not that the backend doesn't know them.
     ads = data
-      ? list.map((a) => ({ id: a.id, nick: norm(a.nick), src: a.src, known: a.id in data, ...data[a.id] }))
+      ? list.map((a) => ({ id: a.id, nick: norm(a.nick), src: a.src, barred: a.barred, known: a.id in data, ...data[a.id] }))
       : [];
     render();
   }

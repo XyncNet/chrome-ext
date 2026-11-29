@@ -38,9 +38,13 @@
         url.searchParams.set('currPage', page);
         return { ...call, url: url.href };
       },
+      // `barred`: the maker's requirement shuts out this viewer (his region etc): HTX shows "Requirement Attached"
+      // instead of "Buy" (bit 8 of `takerLimit`, the viewer's own; the rest of its bits are what the viewer lacks),
+      // and gives an agent of the same kind no condition either.
       ad: (a) => ({
         nick: a.userName,
         fast: false,
+        barred: !!(a.takerLimit & 8),
         src: { maker: `${a.uid}`, coin: `${a.coinId}`, cur: `${a.currency}`, sell: !!a.tradeType },
       }),
     },
