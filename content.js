@@ -1,7 +1,6 @@
-// On Bybit's USDT/RUB P2P pages: shows what Xync knows of an ad's condition, each parsed field in a
-// place of its own: of the payment in Bybit's payment cell, instead of its methods, the rest in a line
-// under the ad, with a button to get what's missing. Keeps the filter
-// set in the panel (filter.js). Anyone sees the fields the parse has missed, faintly: a click sets any
+// On the P2P pages of Bybit (USDT/RUB) and HTX (USDT/RUB, USDT/THB): shows what Xync knows of an ad's condition,
+// each parsed field in a place of its own: of the payment in the page's payment cell, instead of its methods, the rest
+// in a line under the ad, with a button to get what's missing. Keeps the filter set in the panel (filter.js). Anyone sees the fields the parse has missed, faintly: a click sets any
 // field; a parse of a non-admin the admin hasn't approved yet has dashed tags. An admin also sees the
 // condition's id and text and reads the ad from the exchange again.
 // Ads come from hook.js, which also applies the filter to the page; the backend is reached
@@ -15,11 +14,14 @@
   const NO_LOGIN = 'Нужен вход в Xync';
   const FRESH = 300; // s: a parse this young isn't offered again
   const STATUS = 'status';
+  const MISSES = 20; // × 250 ms: how long a listing's rows are waited for
   // A field's place is its slot here, taken even with nothing in it, so it's the same in every ad.
-  // How the money goes, in Bybit's payment cell: its methods say nothing in RUB.
+  // How the money goes, in the page's payment cell: its methods say nothing in RUB.
   const PAYMENT = ['banks', 'cash_cities', 'from_party', 'to_party', 'trans_type', 'scale', 'ppo', 'fix_amounts'];
   const PAYMENT_CELL = 3;
-  // The line under the ad, by Bybit's columns: who's the maker, what's the catch, what's asked of the
+  // The row's columns: Bybit's are a table's cells, HTX's the children of its `.info-wrapper`.
+  const cells = (row) => (row.tagName === 'TR' ? row.children : row.querySelector('.info-wrapper')?.children);
+  // The line under the ad, by the page's columns: who's the maker, what's the catch, what's asked of the
   // buyer. Under the payment, in the grid of the payment's.
   const LINE = [
     ['is_intermediary', 'intermed_forbid', 'contact'],
@@ -34,7 +36,8 @@
   let latest = null; // the same as hook.js gave it
   let listing = 0; // latest listing's number: an older one's late reply must not win
   let timer = 0;
-  let on = false; // a USDT/RUB P2P page: Bybit changes the currency without a page load
+  let misses = 0; // renders since the listing came that didn't find all its rows shown
+  let on = false; // a listing's page (hook.js): the exchange changes the currency without a page load
   let count = ''; // what the filter kept
   let error = '';
   let fixer; // the open fix of a tag
@@ -77,7 +80,7 @@
     while (list && (counts.get(list) < 2 || counts.get(list) * 2 <= hits.length)) list = list.parentElement;
 
     const rowOf = (hit) => {
-      if (!list) return hit.parentElement.closest('tr') ?? hit.parentElement; // the only row: nothing to compare with
+      if (!list) return hit.parentElement.closest('tr, .otc-trade-list') ?? hit.parentElement; // the only row: nothing to compare with
       let node = hit;
       while (node.parentElement !== list) node = node.parentElement;
       return node;
@@ -142,7 +145,7 @@
     return res;
   }
 
-  // The condition across Bybit's columns: reading the ad from the exchange again, how long ago that
+  // The condition across the page's columns: reading the ad from the exchange again, how long ago that
   // last was, and the text. An admin's: `upd` comes to them alone. Errors too, there's room here. An
   // ad with no text has nothing to read: the backend refuses it (`Ex.ad_refresh`), so no button.
   function source(row, ad) {
@@ -305,7 +308,7 @@
     }
     const payment = el('div', `${BOX} payment`);
     payment.append(...PAYMENT.map((field) => slot(ad, field)));
-    (isTr ? row.children[PAYMENT_CELL] : res).append(payment);
+    (cells(row)?.[PAYMENT_CELL] ?? res).append(payment);
     return res;
   }
 
@@ -320,13 +323,18 @@
     observer.disconnect(); // our own writes must not wake it
     for (const old of document.querySelectorAll(`.${BOX}`)) old.remove();
     if (!ads.length) return;
-    for (const [row, ad] of placed()) row.after(box(row, ad), ...(ad.upd ? [source(row, ad)] : []));
+    const rows = placed();
+    for (const [row, ad] of rows) row.after(box(row, ad), ...(ad.upd ? [source(row, ad)] : []));
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    // HTX fills its rows hidden and then shows them by a style, which the observer doesn't watch: it would wake on
+    // every hover. So a listing not all found is looked for again, for a few seconds.
+    if (rows.length < ads.length && ++misses < MISSES) timer ||= setTimeout(render, 250);
   }
 
   async function listed(list) {
     const me = ++listing;
     latest = list;
+    misses = 0;
     on = !!list;
     badge();
     const ids = list?.map((a) => a.id) ?? [];

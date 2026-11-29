@@ -1,4 +1,4 @@
-// The panel's part of the Xync filter on Bybit's USDT/RUB P2P pages: content.js of the page keeps
+// The panel's part of the Xync filter on the exchanges' P2P pages (hook.js): content.js of the page keeps
 // the filter and the last error, the backend gives the options. Its 401 offers the login. The
 // panel outlives pages and tabs, so it follows the active tab: its switches, its loads and the
 // page's every change of state, which content.js reports along with the badge.

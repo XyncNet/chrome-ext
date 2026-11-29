@@ -1,0 +1,41 @@
+/* HTX's P2P listing: an ad is a `.otc-trade-list` of fixed columns (`.info-wrapper`: 24px in from the edge, each
+   column `widthNNN` and `mr-24`), and the line under it is laid out by the same widths. HTX's class names aren't
+   hashed. */
+.otc-trade-list + .xync-tags {
+  display: flex;
+  gap: 24px;
+  padding: 0 24px 14px;
+}
+
+.otc-trade-list + .xync-tags > * {
+  flex: none;
+  padding: 0 !important;
+}
+
+.otc-trade-list + .xync-tags > :nth-child(-n + 2) { width: 240px; }
+.otc-trade-list + .xync-tags > :nth-child(3) { width: 200px; }
+.otc-trade-list + .xync-tags > :nth-child(4) { width: 270px; }
+.otc-trade-list + .xync-tags > :nth-child(5) { width: 100px; }
+
+/* A part of the ad above: closer to it, with HTX's divider under it, not between. */
+.otc-trade-list:has(+ .xync-tags) {
+  border-bottom-color: transparent !important;
+}
+
+.otc-trade-list:has(+ .xync-tags) .info-wrapper {
+  padding-bottom: 8px !important;
+}
+
+.otc-trade-list + .xync-tags:not(:has(+ .source)),
+.xync-tags.source {
+  border-bottom: 1px solid #ebebeb;
+}
+
+.xync-tags.source {
+  padding: 0 24px;
+}
+
+/* HTX centers the payment methods in their column, our fields of it start at the top like the rest. */
+.col.payment:has(> .xync-tags) {
+  align-items: flex-start !important;
+}

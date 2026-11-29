@@ -1,44 +1,8 @@
-/* The P2P listing cut down to the filter, the ads and the pager, under Bybit's header and P2P
-   menu. An allow-list where Bybit's banners differ with the login, so unseen ones go too. Most
-   of what's hidden isn't even loaded (CUT in background.js), this is for what gets through. */
-.trade-list > :not(.trade-list__main),
-.trade-list__main > :not(.trade-list__wrapper, .p2p-home__skeleton),
-.security-notice__announcement,
-.new-user-ads-carousel-row,
-.trade-list tr.new-user-ads,
-thead .moly-tag,
-.moly-popover-highlight.moly-popover-show-close,
-.fiat-otc__ad-modal,
-.moly-dialog-shadow:has(+ .fiat-otc__ad-modal),
-body:has(.trade-list) #__by_uniframe_footer__,
-body:has(.trade-list) #__uniframe_ada_container {
-  display: none !important;
-}
+/* The parse's tags of the boxes Xync puts on an exchange's P2P listing, the same on every exchange: the page's
+   own layout is in bybit.css and htx.css. */
 
-/* Bybit leaves its skeleton hidden along with the list. It hardly shows on its own, but the
-   filter holds the list for seconds: without it the page stays blank till the ads are in. */
-.p2p-home__skeleton {
-  visibility: visible !important;
-}
-
-/* Room for the side panel: Bybit's list is 1200 wide in any window, and its button goes first. */
-#root:has(.trade-list) {
-  min-width: 0 !important;
-}
-
-.trade-list__main {
-  width: min(1200px, 100% - 32px) !important;
-}
-
-/* The columns made to fit: Bybit gives the most to the limits and the least to the payment, which
-   here holds our fields of it, the most of any cell. */
-table:has(.xync-tags) :is(th, td):nth-child(1) { width: 21% !important; }
-table:has(.xync-tags) :is(th, td):nth-child(2) { width: 12% !important; min-width: 0 !important; }
-table:has(.xync-tags) :is(th, td):nth-child(3) { width: 17% !important; min-width: 0 !important; }
-table:has(.xync-tags) :is(th, td):nth-child(4) { width: 36% !important; }
-
-/* Bybit's payment methods, in the cell that has our fields instead. */
-td:has(> .xync-tags) > :not(.xync-tags) {
+/* The exchange's payment methods, in the cell that has our fields instead. */
+:is(td, .col.payment):has(> .xync-tags) > :not(.xync-tags) {
   display: none !important;
 }
 

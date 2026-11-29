@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Xync Agent Setter",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "description": "For Xync partners: grant the Xync bot temporary control over your own Bybit, HTX or MEXC exchange account.",
   "homepage_url": "https://xync.net",
   "minimum_chrome_version": "117",
@@ -37,7 +37,19 @@
     {
       "matches": ["https://www.bybit.com/*/p2p/*"],
       "js": ["content.js"],
-      "css": ["content.css"],
+      "css": ["content.css", "bybit.css"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://www.htx.com/*/fiat-crypto/*"],
+      "js": ["hook.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://www.htx.com/*/fiat-crypto/*"],
+      "js": ["content.js"],
+      "css": ["content.css", "htx.css"],
       "run_at": "document_start"
     }
   ],
