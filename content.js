@@ -1,8 +1,9 @@
 // On the P2P pages of Bybit (USDT/RUB) and HTX (USDT/RUB, USDT/THB): shows what Xync knows of an ad's condition,
 // each parsed field in a place of its own: of the payment in the page's payment cell, instead of its methods, the rest
 // in a line under the ad, with a button to get what's missing. Keeps the filter set in the panel (filter.js). Anyone sees the fields the parse has missed, faintly: a click sets any
-// field; a parse of a non-admin the admin hasn't approved yet has dashed tags. An admin also sees the
-// condition's id and text and reads the ad from the exchange again.
+// field; a parse of a non-admin the admin hasn't approved yet has dashed tags. Everyone also sees the condition's
+// id and text and reads the ad from the exchange again: an admin differs only in that their parse and fixes stand at
+// once.
 // Ads come from hook.js, which also applies the filter to the page; the backend is reached
 // through background.js (the page's CORS binds content scripts) and needs a Xync login.
 // The outcome goes on the extension's badge: how many the filter kept, "!" on an error, whose
@@ -128,7 +129,7 @@
     const res = el('div', STATUS);
     const age = Date.now() / 1000 - ad.at;
     if (ad.masked) res.append('🎭');
-    if (ad.cond && ad.upd) res.append(`#${ad.cond}`); // `upd` comes to an admin alone
+    if (ad.cond) res.append(`#${ad.cond}`);
     if (ad.at) res.appendChild(el('time', '', ago(age))).title = `Разобрано ${new Date(ad.at * 1000).toLocaleString()}`;
     else if (ad.known && ad.tags) res.append('нет условия');
     const action = !ad.known
@@ -146,7 +147,7 @@
   }
 
   // The condition across the page's columns: reading the ad from the exchange again, how long ago that
-  // last was, and the text. An admin's: `upd` comes to them alone. Errors too, there's room here. An
+  // last was, and the text. Errors too, there's room here. An
   // ad with no text has nothing to read: the backend refuses it (`Ex.ad_refresh`), so no button.
   function source(row, ad) {
     const isTr = row.tagName === 'TR';
