@@ -88,21 +88,21 @@ btn.addEventListener('click', async () => {
       })).json())['result']
       const uid = Number(profile['userId']);
       // Прокси агента: захват Akamai-кук должен идти с того же IP, что и api-клиент, иначе send/code → 403.
-      // Если прокси для биржи ещё не включён — включаем его и просим обновить страницу, чтобы _abck
-      // переснялся уже через прокси; на повторный клик куки снимутся с нужного IP. Нет прокси у агента
-      // (бэкенд вернул null) — работаем как раньше, напрямую.
+      // Каждый раз сверяем с бэкендом (прокси агента мог смениться): если он отличается от уже включённого
+      // (или не включён) — включаем и просим обновить страницу, чтобы _abck переснялся на нужном IP; на
+      // повторный клик (тот же прокси уже включён) снимаем куки сразу. Прокси сняли у агента — выключаем.
+      const { data: cfg, error: ce } = await chrome.runtime.sendMessage({ path: `/public/agent-proxy?host=${host}&uid=${uid}` });
+      if (ce) throw new Error(ce);
       const armed = (await chrome.storage.session.get('proxyCfg')).proxyCfg;
-      if (!(armed && armed.exHost === host)) {
-        const { data: cfg, error } = await chrome.runtime.sendMessage({ path: `/public/agent-proxy?host=${host}&uid=${uid}` });
-        if (error) throw new Error(error);
-        if (cfg) {
-          const { error: pe } = await chrome.runtime.sendMessage({ setProxy: { ...cfg, exHost: host } });
-          if (pe) throw new Error(pe);
-          statusEl.textContent = 'Прокси агента включён для Bybit. Обнови страницу Bybit и нажми ещё раз.';
-          btn.disabled = false;
-          return;
-        }
+      const same = cfg && armed && armed.exHost === host && armed.host === cfg.host && String(armed.port) === String(cfg.port);
+      if (cfg && !same) {
+        const { error: pe } = await chrome.runtime.sendMessage({ setProxy: { ...cfg, exHost: host } });
+        if (pe) throw new Error(pe);
+        statusEl.textContent = `Прокси ${cfg.host}:${cfg.port} включён для Bybit. Обнови страницу (F5) и нажми ещё раз.`;
+        btn.disabled = false;
+        return;
       }
+      if (!cfg && armed) await chrome.runtime.sendMessage({ clearProxy: true });
       // UA + client hints (sec-ch-ua*): Akamai ждёт их согласованными с UA, поэтому берём из
       // navigator, а не хардкодим — рассинхрон версии Chrome сам по себе триггерит 403. navigator.userAgent
       // — тот же клиент, что только что сходил fetch'ем выше. sec-fetch-* ставит бэкенд (тип запроса).
