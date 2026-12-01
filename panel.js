@@ -69,10 +69,16 @@ btn.addEventListener('click', async () => {
     const extra = collectAuth();  // key/sec/2fa the admin may have entered
     let payload = {}
     if (host === 'www.bybit.com') {
-      // Bybit: web session lives in the secure-token + deviceId cookies
-      const secTok = await chrome.cookies.get({ url: tab.url, name: 'secure-token' });
-      const deviceId = await chrome.cookies.get({ url: tab.url, name: 'deviceId' });
-      if (!secTok) {
+      // Bybit: веб-сессия — это secure-token + deviceId, но send/code (привязка 2FA, IP ключа)
+      // сидит за Akamai Bot Manager, который пускает только с живыми Akamai-куками
+      // _abck/bm_sz/ak_bmsc/bm_sv/bm_mi. Берём их все; обязателен лишь secure-token, остальные — если есть.
+      const names = ['secure-token', 'deviceId', '_abck', 'bm_sz', 'ak_bmsc', 'bm_sv', 'bm_mi'];
+      const cookies = {};
+      for (const name of names) {
+        const c = await chrome.cookies.get({ url: tab.url, name });
+        if (c) cookies[name] = c.value;
+      }
+      if (!cookies['secure-token']) {
         statusEl.textContent = '⚠ Cookie "secure-token" not found';
         btn.disabled = false;
         return;
@@ -80,12 +86,19 @@ btn.addEventListener('click', async () => {
       const profile = (await (await fetch("https://www.bybit.com/x-api/fiat/otc/user/personal/info", {
         "method": "POST"
       })).json())['result']
-      // navigator.userAgent is the UA the browser just sent on the fetch above;
-      // forward it so the backend replays calls as the same client (like HTX).
+      // UA + client hints (sec-ch-ua*): Akamai ждёт их согласованными с UA, поэтому берём из
+      // navigator, а не хардкодим — рассинхрон версии Chrome сам по себе триггерит 403. navigator.userAgent
+      // — тот же клиент, что только что сходил fetch'ем выше. sec-fetch-* ставит бэкенд (тип запроса).
+      const ua = navigator.userAgentData;
+      const hints = ua ? {
+        "sec-ch-ua": ua.brands.map((b) => `"${b.brand}";v="${b.version}"`).join(", "),
+        "sec-ch-ua-mobile": ua.mobile ? "?1" : "?0",
+        "sec-ch-ua-platform": `"${ua.platform}"`,
+      } : {};
       payload = {
         host: host,
         uid: Number(profile['userId']),
-        auth: {cookies: {"secure-token": secTok.value, deviceId: deviceId.value}, headers: {"user-agent": navigator.userAgent}, ...extra},
+        auth: {cookies, headers: {"user-agent": navigator.userAgent, ...hints}, ...extra},
         profile: {rname: profile['realName'], nick: profile['nickName'], email: profile['email'], cc: profile['kycCountryCode']},
       }
     } else if (host === 'www.htx.com') {
