@@ -86,6 +86,23 @@ btn.addEventListener('click', async () => {
       const profile = (await (await fetch("https://www.bybit.com/x-api/fiat/otc/user/personal/info", {
         "method": "POST"
       })).json())['result']
+      const uid = Number(profile['userId']);
+      // Прокси агента: захват Akamai-кук должен идти с того же IP, что и api-клиент, иначе send/code → 403.
+      // Если прокси для биржи ещё не включён — включаем его и просим обновить страницу, чтобы _abck
+      // переснялся уже через прокси; на повторный клик куки снимутся с нужного IP. Нет прокси у агента
+      // (бэкенд вернул null) — работаем как раньше, напрямую.
+      const armed = (await chrome.storage.session.get('proxyCfg')).proxyCfg;
+      if (!(armed && armed.exHost === host)) {
+        const { data: cfg, error } = await chrome.runtime.sendMessage({ path: `/public/agent-proxy?host=${host}&uid=${uid}` });
+        if (error) throw new Error(error);
+        if (cfg) {
+          const { error: pe } = await chrome.runtime.sendMessage({ setProxy: { ...cfg, exHost: host } });
+          if (pe) throw new Error(pe);
+          statusEl.textContent = 'Прокси агента включён для Bybit. Обнови страницу Bybit и нажми ещё раз.';
+          btn.disabled = false;
+          return;
+        }
+      }
       // UA + client hints (sec-ch-ua*): Akamai ждёт их согласованными с UA, поэтому берём из
       // navigator, а не хардкодим — рассинхрон версии Chrome сам по себе триггерит 403. navigator.userAgent
       // — тот же клиент, что только что сходил fetch'ем выше. sec-fetch-* ставит бэкенд (тип запроса).
@@ -97,7 +114,7 @@ btn.addEventListener('click', async () => {
       } : {};
       payload = {
         host: host,
-        uid: Number(profile['userId']),
+        uid: uid,
         auth: {cookies, headers: {"user-agent": navigator.userAgent, ...hints}, ...extra},
         profile: {rname: profile['realName'], nick: profile['nickName'], email: profile['email'], cc: profile['kycCountryCode']},
       }
