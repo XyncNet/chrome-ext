@@ -121,12 +121,28 @@ btn.addEventListener('click', async () => {
         return;
       }
       if (!cfg && armed) await chrome.runtime.sendMessage({ clearProxy: true });
+      // send/code Akamai пускает только с ПОДТВЕРЖДЁННОЙ _abck — `<id>~0~…`. Свежая (после F5 / очистки выше) —
+      // `~-1~`, пока сенсор не отчитался (его POST'ы, обычно — по движениям мыши на странице); с ней send/code → 403
+      // даже с верного IP. Ждём `~0~` и снимаем Akamai-куки заново; не дождались — шлём как есть, но предупреждаем.
+      const abckOk = async () => ((await chrome.cookies.get({ url: tab.url, name: '_abck' }))?.value || '').split('~')[1] === '0';
+      let akamaiOk = await abckOk();
+      for (let i = 0; !akamaiOk && i < 30; i++) {
+        statusEl.textContent = 'Жду подтверждения Akamai (_abck)… поводи мышью по странице Bybit';
+        await new Promise((r) => setTimeout(r, 500));
+        akamaiOk = await abckOk();
+      }
+      for (const name of ['_abck', 'bm_sz', 'ak_bmsc', 'bm_sv', 'bm_mi']) {
+        const c = await chrome.cookies.get({ url: tab.url, name });
+        if (c) cookies[name] = c.value;
+        else delete cookies[name];
+      }
+      if (!akamaiOk) egressNote += ' · ⚠ Akamai не подтвердил браузер (_abck ~-1~): коды на почту/SMS не уйдут — поводи мышью по странице и нажми ещё раз';
       // Реальный egress-IP захвата: ipify ходит через тот же прокси (PAC), что и хост биржи, поэтому
       // показывает IP, на котором СЕЙЧАС минтится _abck. Он обязан совпасть с egress api-клиента (PRX),
       // иначе send/code → 403. Если прокси нет — это домашний IP.
       try {
         const ip = (await (await fetch("https://api.ipify.org")).text()).trim();
-        egressNote = ` · захват с IP ${ip}`;
+        egressNote += ` · захват с IP ${ip}`;
       } catch {}
       // UA + client hints (sec-ch-ua*): Akamai ждёт их согласованными с UA, поэтому берём из
       // navigator, а не хардкодим — рассинхрон версии Chrome сам по себе триггерит 403. navigator.userAgent
