@@ -98,6 +98,13 @@ btn.addEventListener('click', async () => {
       if (cfg && !same) {
         const { error: pe } = await chrome.runtime.sendMessage({ setProxy: { ...cfg, exHost: host } });
         if (pe) throw new Error(pe);
+        // _abck/bm_* Akamai привязывает к IP, на котором их СМИНЧИЛ сенсор. Снятые сейчас — с домашнего IP,
+        // а обычный F5 ещё валидную _abck НЕ пересминчивает (оставляет домашнюю) → захват остаётся с домашним
+        // IP, и send/code из api (через прокси агента) ловит 403. Удаляем их — тогда перезагрузка (уже через
+        // прокси) заставит сенсор выдать свежие на IP прокси, совпадающем с тем, с которого шлёт api-клиент.
+        for (const name of ['_abck', 'bm_sz', 'ak_bmsc', 'bm_sv', 'bm_mi']) {
+          await chrome.cookies.remove({ url: tab.url, name });
+        }
         statusEl.textContent = `Прокси ${cfg.host}:${cfg.port} включён для Bybit. Обнови страницу (F5) и нажми ещё раз.`;
         btn.disabled = false;
         return;
