@@ -13,7 +13,9 @@ chrome.storage.session.get('proxyCfg').then((r) => { if (r.proxyCfg) PROXY_CFG =
 
 function pacFor(cfg) {
   const kind = (cfg.scheme || 'http').toLowerCase().startsWith('socks') ? 'SOCKS5' : 'PROXY';
-  return `function FindProxyForURL(url, host){return host===${JSON.stringify(cfg.exHost)}?${JSON.stringify(
+  // Через прокси — хост биржи И api.ipify.org (чтобы панель могла показать реальный egress-IP захвата
+  // и мы убедились, что _abck минтится на IP прокси == IP api-клиента). Остальное — DIRECT.
+  return `function FindProxyForURL(url, host){return (host===${JSON.stringify(cfg.exHost)}||host==="api.ipify.org")?${JSON.stringify(
     kind + ' ' + cfg.host + ':' + cfg.port,
   )}:"DIRECT";}`;
 }

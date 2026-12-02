@@ -68,6 +68,7 @@ btn.addEventListener('click', async () => {
     const host = new URL(tab.url).hostname
     const extra = collectAuth();  // key/sec/2fa the admin may have entered
     let payload = {}
+    let egressNote = "";  // IP, с которого реально ушёл захват (через прокси агента) — для Bybit
     if (host === 'www.bybit.com') {
       // Bybit: веб-сессия — это secure-token + deviceId, но send/code (привязка 2FA, IP ключа)
       // сидит за Akamai Bot Manager, который пускает только с живыми Akamai-куками
@@ -110,6 +111,13 @@ btn.addEventListener('click', async () => {
         return;
       }
       if (!cfg && armed) await chrome.runtime.sendMessage({ clearProxy: true });
+      // Реальный egress-IP захвата: ipify ходит через тот же прокси (PAC), что и хост биржи, поэтому
+      // показывает IP, на котором СЕЙЧАС минтится _abck. Он обязан совпасть с egress api-клиента (PRX),
+      // иначе send/code → 403. Если прокси нет — это домашний IP.
+      try {
+        const ip = (await (await fetch("https://api.ipify.org")).text()).trim();
+        egressNote = ` · захват с IP ${ip}`;
+      } catch {}
       // UA + client hints (sec-ch-ua*): Akamai ждёт их согласованными с UA, поэтому берём из
       // navigator, а не хардкодим — рассинхрон версии Chrome сам по себе триггерит 403. navigator.userAgent
       // — тот же клиент, что только что сходил fetch'ем выше. sec-fetch-* ставит бэкенд (тип запроса).
@@ -228,14 +236,14 @@ btn.addEventListener('click', async () => {
       btn.textContent = 'Send Data';
       const labels = need.map((f) => AUTH_LABELS[f] || f).join(', ');
       const head = date ? `Агент ${host} активен до ${date}.` : `Агент ${host} сохранён.`;
-      statusEl.textContent = `${head} Добавьте ${labels} и нажмите снова.`;
+      statusEl.textContent = `${head} Добавьте ${labels} и нажмите снова.${egressNote}`;
     } else {
       // fully provisioned — clear any inputs and show the expiry
       authBox.innerHTML = '';
       btn.textContent = 'Send Token';
-      statusEl.textContent = date
+      statusEl.textContent = (date
         ? `Your ${host} agent on Xync available until: ${date}`
-        : `Your ${host} agent on Xync is set.`;
+        : `Your ${host} agent on Xync is set.`) + egressNote;
     }
   } catch (err) {
     statusEl.textContent = `✗ ${err.message}`;
