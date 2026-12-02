@@ -9,7 +9,14 @@ const ALLOWED_HOSTS = ['www.bybit.com', 'www.htx.com', 'www.mexc.com'];
 // так что скоупим PAC'ом: через прокси — только хост биржи, остальное DIRECT. Креды прокси Chrome сам
 // не шлёт — отдаём их в onAuthRequired. Конфиг держим и в памяти, и в session storage (воркер засыпает).
 let PROXY_CFG = null; // {scheme, host, port, username, password, exHost}
-chrome.storage.session.get('proxyCfg').then((r) => { if (r.proxyCfg) PROXY_CFG = r.proxyCfg; });
+// Рехидрация после сна воркера. session storage живёт между снами, но ЧИСТИТСЯ при перезагрузке/обновлении
+// расширения и рестарте браузера — а pac_script (scope regular) остаётся применённым на уровне браузера.
+// Поэтому: нет конфига → сбрасываем возможный «залипший» прокси, иначе запросы к бирже уходят в мёртвый
+// прокси и ловят «Failed to fetch». Есть конфиг → помним его.
+chrome.storage.session.get('proxyCfg').then((r) => {
+  if (r.proxyCfg) PROXY_CFG = r.proxyCfg;
+  else chrome.proxy.settings.clear({ scope: 'regular' }).catch(() => {});
+});
 
 function pacFor(cfg) {
   const kind = (cfg.scheme || 'http').toLowerCase().startsWith('socks') ? 'SOCKS5' : 'PROXY';
