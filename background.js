@@ -2,54 +2,6 @@
 importScripts('env.js');
 const ALLOWED_HOSTS = ['www.bybit.com', 'www.htx.com', 'www.mexc.com'];
 
-// --- Прокси агента для захвата сессии биржи ---
-// Akamai Bot Manager привязывает куку _abck к IP, на котором она снята. api-клиент ходит на биржу
-// через прокси агента (agent.proxy или settings.prx), поэтому и браузерный захват должен идти через
-// него же — иначе send/code (привязка 2FA/IP ключа) ловит 403. chrome.proxy настраивает ВЕСЬ профиль,
-// так что скоупим PAC'ом: через прокси — только хост биржи, остальное DIRECT. Креды прокси Chrome сам
-// не шлёт — отдаём их в onAuthRequired. Конфиг держим и в памяти, и в session storage (воркер засыпает).
-let PROXY_CFG = null; // {scheme, host, port, username, password, exHost}
-// Рехидрация после сна воркера. session storage живёт между снами, но ЧИСТИТСЯ при перезагрузке/обновлении
-// расширения и рестарте браузера — а pac_script (scope regular) остаётся применённым на уровне браузера.
-// Поэтому: нет конфига → сбрасываем возможный «залипший» прокси, иначе запросы к бирже уходят в мёртвый
-// прокси и ловят «Failed to fetch». Есть конфиг → помним его.
-chrome.storage.session.get('proxyCfg').then((r) => {
-  if (r.proxyCfg) PROXY_CFG = r.proxyCfg;
-  else chrome.proxy.settings.clear({ scope: 'regular' }).catch(() => {});
-});
-
-function pacFor(cfg) {
-  const kind = (cfg.scheme || 'http').toLowerCase().startsWith('socks') ? 'SOCKS5' : 'PROXY';
-  // Через прокси — хост биржи И api.ipify.org (чтобы панель могла показать реальный egress-IP захвата
-  // и мы убедились, что _abck минтится на IP прокси == IP api-клиента). Остальное — DIRECT.
-  return `function FindProxyForURL(url, host){return (host===${JSON.stringify(cfg.exHost)}||host==="api.ipify.org")?${JSON.stringify(
-    kind + ' ' + cfg.host + ':' + cfg.port,
-  )}:"DIRECT";}`;
-}
-
-async function setProxy(cfg) {
-  PROXY_CFG = cfg;
-  await chrome.storage.session.set({ proxyCfg: cfg });
-  await chrome.proxy.settings.set({ value: { mode: 'pac_script', pacScript: { data: pacFor(cfg) } }, scope: 'regular' });
-}
-
-async function clearProxy() {
-  PROXY_CFG = null;
-  await chrome.storage.session.remove('proxyCfg');
-  await chrome.proxy.settings.clear({ scope: 'regular' });
-}
-
-// Логин на прокси: только наш прокси (details.isProxy) и только когда у конфига есть креды.
-chrome.webRequest.onAuthRequired.addListener(
-  (details) => {
-    if (details.isProxy && PROXY_CFG && PROXY_CFG.username)
-      return { authCredentials: { username: PROXY_CFG.username, password: PROXY_CFG.password } };
-    return {};
-  },
-  { urls: ['<all_urls>'] },
-  ['blocking'],
-);
-
 function updateIcon(tabId, url) {
   try {
     const host = new URL(url).hostname;
@@ -191,13 +143,7 @@ async function api({ path, body }) {
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if ('badge' in msg) chrome.action.setBadgeText({ tabId: sender.tab.id, text: msg.badge });
-  else if ('setProxy' in msg) {
-    setProxy(msg.setProxy).then(() => reply({ data: true })).catch((e) => reply({ error: e.message }));
-    return true;
-  } else if ('clearProxy' in msg) {
-    clearProxy().then(() => reply({ data: true })).catch((e) => reply({ error: e.message }));
-    return true;
-  } else {
+  else {
     api(msg).then(reply);
     return true; // the reply is async
   }

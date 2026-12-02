@@ -5,7 +5,7 @@
   "description": "For Xync partners: grant the Xync bot temporary control over your own Bybit, HTX or MEXC exchange account.",
   "homepage_url": "https://xync.net",
   "minimum_chrome_version": "117",
-  "permissions": ["activeTab", "cookies", "webRequest", "webRequestAuthProvider", "proxy", "storage", "declarativeNetRequest", "sidePanel"],
+  "permissions": ["activeTab", "cookies", "webRequest", "storage", "declarativeNetRequest", "sidePanel"],
   "host_permissions": [
     "https://www.bybit.com/*",
     "https://www.htx.com/*",
