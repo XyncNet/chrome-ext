@@ -68,6 +68,7 @@ btn.addEventListener('click', async () => {
     const host = new URL(tab.url).hostname
     const extra = collectAuth();  // key/sec/2fa the admin may have entered
     let payload = {}
+    let egressNote = "";  // IP, с которого реально ушёл захват (через прокси агента) — для Bybit
     if (host === 'www.bybit.com') {
       // Bybit: веб-сессия — это secure-token + deviceId, но send/code (привязка 2FA, IP ключа)
       // сидит за Akamai Bot Manager, который пускает только с живыми Akamai-куками
@@ -83,9 +84,50 @@ btn.addEventListener('click', async () => {
         btn.disabled = false;
         return;
       }
-      const profile = (await (await fetch("https://www.bybit.com/x-api/fiat/otc/user/personal/info", {
-        "method": "POST"
-      })).json())['result']
+      // personal/info идёт через прокси агента (PAC скоупит только bybit.com). Если прокси МЁРТВ (сменили/
+      // сдох) и залип — этот запрос падает «Failed to fetch», а переармить на живой неоткуда (это ниже).
+      // Поэтому при падении сбрасываем залипший прокси и повторяем напрямую: uid получим, а /agent-proxy
+      // ниже заармит актуальный живой прокси и попросит F5.
+      const fetchProfile = async () =>
+        (await (await fetch("https://www.bybit.com/x-api/fiat/otc/user/personal/info", { method: "POST" })).json())["result"];
+      let profile;
+      try {
+        profile = await fetchProfile();
+      } catch {
+        await chrome.runtime.sendMessage({ clearProxy: true });
+        profile = await fetchProfile();
+      }
+      const uid = Number(profile['userId']);
+      // Прокси агента: захват Akamai-кук должен идти с того же IP, что и api-клиент, иначе send/code → 403.
+      // Каждый раз сверяем с бэкендом (прокси агента мог смениться): если он отличается от уже включённого
+      // (или не включён) — включаем и просим обновить страницу, чтобы _abck переснялся на нужном IP; на
+      // повторный клик (тот же прокси уже включён) снимаем куки сразу. Прокси сняли у агента — выключаем.
+      const { data: cfg, error: ce } = await chrome.runtime.sendMessage({ path: `/public/agent-proxy?host=${host}&uid=${uid}` });
+      if (ce) throw new Error(ce);
+      const armed = (await chrome.storage.session.get('proxyCfg')).proxyCfg;
+      const same = cfg && armed && armed.exHost === host && armed.host === cfg.host && String(armed.port) === String(cfg.port);
+      if (cfg && !same) {
+        const { error: pe } = await chrome.runtime.sendMessage({ setProxy: { ...cfg, exHost: host } });
+        if (pe) throw new Error(pe);
+        // _abck/bm_* Akamai привязывает к IP, на котором их СМИНЧИЛ сенсор. Снятые сейчас — с домашнего IP,
+        // а обычный F5 ещё валидную _abck НЕ пересминчивает (оставляет домашнюю) → захват остаётся с домашним
+        // IP, и send/code из api (через прокси агента) ловит 403. Удаляем их — тогда перезагрузка (уже через
+        // прокси) заставит сенсор выдать свежие на IP прокси, совпадающем с тем, с которого шлёт api-клиент.
+        for (const name of ['_abck', 'bm_sz', 'ak_bmsc', 'bm_sv', 'bm_mi']) {
+          await chrome.cookies.remove({ url: tab.url, name });
+        }
+        statusEl.textContent = `Прокси ${cfg.host}:${cfg.port} включён для Bybit. Обнови страницу (F5) и нажми ещё раз.`;
+        btn.disabled = false;
+        return;
+      }
+      if (!cfg && armed) await chrome.runtime.sendMessage({ clearProxy: true });
+      // Реальный egress-IP захвата: ipify ходит через тот же прокси (PAC), что и хост биржи, поэтому
+      // показывает IP, на котором СЕЙЧАС минтится _abck. Он обязан совпасть с egress api-клиента (PRX),
+      // иначе send/code → 403. Если прокси нет — это домашний IP.
+      try {
+        const ip = (await (await fetch("https://api.ipify.org")).text()).trim();
+        egressNote = ` · захват с IP ${ip}`;
+      } catch {}
       // UA + client hints (sec-ch-ua*): Akamai ждёт их согласованными с UA, поэтому берём из
       // navigator, а не хардкодим — рассинхрон версии Chrome сам по себе триггерит 403. navigator.userAgent
       // — тот же клиент, что только что сходил fetch'ем выше. sec-fetch-* ставит бэкенд (тип запроса).
@@ -97,7 +139,7 @@ btn.addEventListener('click', async () => {
       } : {};
       payload = {
         host: host,
-        uid: Number(profile['userId']),
+        uid: uid,
         auth: {cookies, headers: {"user-agent": navigator.userAgent, ...hints}, ...extra},
         profile: {rname: profile['realName'], nick: profile['nickName'], email: profile['email'], cc: profile['kycCountryCode']},
       }
@@ -204,14 +246,14 @@ btn.addEventListener('click', async () => {
       btn.textContent = 'Send Data';
       const labels = need.map((f) => AUTH_LABELS[f] || f).join(', ');
       const head = date ? `Агент ${host} активен до ${date}.` : `Агент ${host} сохранён.`;
-      statusEl.textContent = `${head} Добавьте ${labels} и нажмите снова.`;
+      statusEl.textContent = `${head} Добавьте ${labels} и нажмите снова.${egressNote}`;
     } else {
       // fully provisioned — clear any inputs and show the expiry
       authBox.innerHTML = '';
       btn.textContent = 'Send Token';
-      statusEl.textContent = date
+      statusEl.textContent = (date
         ? `Your ${host} agent on Xync available until: ${date}`
-        : `Your ${host} agent on Xync is set.`;
+        : `Your ${host} agent on Xync is set.`) + egressNote;
     }
   } catch (err) {
     statusEl.textContent = `✗ ${err.message}`;
