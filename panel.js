@@ -57,24 +57,26 @@ function renderAuthInputs(need) {
   }
 }
 
-// --- Google 2FA bind (Bybit), driven entirely from the extension ---
-// set-agent kicks the bind off server-side (default-intercept → secret → send/code) and, when a code
-// was e-mailed, returns `ga`. We show a 6-digit input and POST it to /public/ga-verify; on success the
-// server has bound the 2FA and returns the new secret + a ready QR of its otpauth:// URI, which we show
-// so the admin can mirror the same 2FA into their own authenticator.
+// --- Bybit agent setup (Google 2FA, then the RSA API key), driven entirely from the extension ---
+// set-agent starts the next missing step server-side and, when the exchange e-mailed/SMS'd a code,
+// returns it as `code` {op, via, sent_to}. We show a 6-digit input and POST it to /public/agent-code;
+// the server verifies the step and immediately starts the following one (`next`, another code). After
+// the 2FA bind it also returns the new secret + a ready QR of its otpauth:// URI, which stays shown so
+// the admin can mirror the same 2FA into their own authenticator.
 const gaBox = document.getElementById('ga');
 const gaMsg = document.getElementById('ga-msg');
 const gaCode = document.getElementById('ga-code');
 const gaSubmit = document.getElementById('ga-submit');
 const gaQr = document.getElementById('ga-qr');
-let gaCtx = null; // {host, uid} of the agent whose bind is in progress — for the code-submit click
+const STEP_TXT = { ga: 'привязки Google 2FA', key: 'создания API-ключа' };
+let gaCtx = null; // {host, uid} of the agent being set up — for the code-submit click
 
-function showGa(host, uid, ga) {
-  gaCtx = { host, uid };
-  gaQr.innerHTML = '';
+function showCode(step, keepQr = false) {
+  if (!keepQr) gaQr.innerHTML = '';
   gaCode.value = '';
   gaCode.hidden = gaSubmit.hidden = false;
-  gaMsg.textContent = `Для привязки Google 2FA Bybit выслал код${ga.sent_to ? ` на ${ga.sent_to}` : ''}. Введите его:`;
+  const to = step.sent_to ? ` на ${step.sent_to}` : '';
+  gaMsg.textContent = `Для ${STEP_TXT[step.op] || step.op} Bybit выслал код${to}. Введите его:`;
   gaBox.hidden = false;
   gaCode.focus();
 }
@@ -89,21 +91,26 @@ gaSubmit.addEventListener('click', async () => {
   gaSubmit.disabled = true;
   gaMsg.textContent = 'Проверяю код…';
   try {
-    const { data, error } = await chrome.runtime.sendMessage({ path: '/public/ga-verify', body: { ...gaCtx, code } });
+    const { data, error } = await chrome.runtime.sendMessage({ path: '/public/agent-code', body: { ...gaCtx, code } });
     if (error) throw new Error(error);
     if (!data.ok) {
       gaMsg.textContent = `✗ ${data.err || 'неверный код'} — попробуйте ещё раз`;
       return;
     }
-    // bound — hide the input and show the QR + secret for the admin to mirror the 2FA locally
+    if (data.qr) {
+      // 2FA bound — QR + secret stay shown for the admin to mirror the 2FA locally
+      const img = document.createElement('img');
+      img.src = data.qr;
+      img.alt = '2FA QR';
+      const sec = document.createElement('code');
+      sec.textContent = data.secret;
+      const cap = document.createElement('div');
+      cap.textContent = 'Google 2FA привязан. Продублировать себе — отсканируйте QR или введите секрет:';
+      gaQr.append(cap, img, sec);
+    }
+    if (data.next) return showCode(data.next, true); // next step (API key) already sent its code
     gaCode.hidden = gaSubmit.hidden = true;
-    gaMsg.textContent = 'Google 2FA привязан. Чтобы продублировать себе — отсканируйте QR или введите секрет вручную:';
-    const img = document.createElement('img');
-    img.src = data.qr;
-    img.alt = '2FA QR';
-    const sec = document.createElement('code');
-    sec.textContent = data.secret;
-    gaQr.append(img, sec);
+    gaMsg.textContent = data.err ? `✗ ${data.err}` : '✓ Агент настроен: Google 2FA и API-ключ есть.';
   } catch (err) {
     gaMsg.textContent = `✗ ${err.message}`;
   } finally {
@@ -315,13 +322,15 @@ btn.addEventListener('click', async () => {
     const { data, error } = await chrome.runtime.sendMessage({ path: '/public/set-agent', body: payload });
     if (error) throw new Error(error);
 
-    const { exp, need, ga } = data;
+    const { exp, need, code, err } = data;
     const date = exp ? new Date(exp * 1000).toLocaleString('ru-RU') : null;
 
-    // Google 2FA: сервер выслал код на почту — показываем поле ввода (дальше — /public/ga-verify → QR).
-    // Нет ga — прячем блок (сброс после прошлой привязки / другого агента).
-    if (ga) showGa(host, payload.uid, ga);
+    // Настройка Bybit-агента (2FA → API-ключ): сервер выслал код — показываем поле ввода (дальше —
+    // /public/agent-code). Нет шага — прячем блок; err — почему автонастройка не вышла.
+    gaCtx = { host, uid: payload.uid };
+    if (code) showCode(code);
     else gaBox.hidden = true;
+    if (err) egressNote += ` · ✗ настройка: ${err}`;
 
     if (need && need.length) {
       // agent saved, but still missing API auth — prompt for the missing fields
