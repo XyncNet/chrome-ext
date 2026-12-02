@@ -11,6 +11,11 @@
     #auth:empty { margin-top: 0; }
     #auth input { padding: 8px; font-size: 13px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box; }
     #status { margin-top: 12px; font-size: 13px; color: #555; }
+    #ga { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+    #ga-msg { font-size: 13px; color: #555; }
+    #ga-code { padding: 8px; font-size: 16px; letter-spacing: 4px; text-align: center; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box; }
+    #ga-qr img { max-width: 100%; }
+    #ga-qr code { display: block; margin-top: 8px; font-size: 12px; word-break: break-all; user-select: all; }
     #xync { margin-top: 12px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 12px; text-align: left; }
     #xync button { padding: 6px 12px; font-size: 13px; }
     #note { margin-bottom: 8px; color: #dc2626; overflow-wrap: anywhere; }
@@ -29,6 +34,12 @@
   <button id="send" hidden>Send Token</button>
   <div id="auth"></div>
   <div id="status"></div>
+  <div id="ga" hidden>
+    <div id="ga-msg"></div>
+    <input id="ga-code" type="text" inputmode="numeric" maxlength="6" placeholder="Код из письма">
+    <button id="ga-submit">Подтвердить код</button>
+    <div id="ga-qr"></div>
+  </div>
   <div id="xync" hidden>
     <div id="note"></div>
     <button id="login" hidden>Войти через Telegram</button>

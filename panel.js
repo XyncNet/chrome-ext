@@ -57,6 +57,60 @@ function renderAuthInputs(need) {
   }
 }
 
+// --- Google 2FA bind (Bybit), driven entirely from the extension ---
+// set-agent kicks the bind off server-side (default-intercept → secret → send/code) and, when a code
+// was e-mailed, returns `ga`. We show a 6-digit input and POST it to /public/ga-verify; on success the
+// server has bound the 2FA and returns the new secret + a ready QR of its otpauth:// URI, which we show
+// so the admin can mirror the same 2FA into their own authenticator.
+const gaBox = document.getElementById('ga');
+const gaMsg = document.getElementById('ga-msg');
+const gaCode = document.getElementById('ga-code');
+const gaSubmit = document.getElementById('ga-submit');
+const gaQr = document.getElementById('ga-qr');
+let gaCtx = null; // {host, uid} of the agent whose bind is in progress — for the code-submit click
+
+function showGa(host, uid, ga) {
+  gaCtx = { host, uid };
+  gaQr.innerHTML = '';
+  gaCode.value = '';
+  gaCode.hidden = gaSubmit.hidden = false;
+  gaMsg.textContent = `Для привязки Google 2FA Bybit выслал код${ga.sent_to ? ` на ${ga.sent_to}` : ''}. Введите его:`;
+  gaBox.hidden = false;
+  gaCode.focus();
+}
+
+gaSubmit.addEventListener('click', async () => {
+  if (!gaCtx) return;
+  const code = gaCode.value.trim();
+  if (!/^\d{6}$/.test(code)) {
+    gaMsg.textContent = 'Код — 6 цифр из письма.';
+    return;
+  }
+  gaSubmit.disabled = true;
+  gaMsg.textContent = 'Проверяю код…';
+  try {
+    const { data, error } = await chrome.runtime.sendMessage({ path: '/public/ga-verify', body: { ...gaCtx, code } });
+    if (error) throw new Error(error);
+    if (!data.ok) {
+      gaMsg.textContent = `✗ ${data.err || 'неверный код'} — попробуйте ещё раз`;
+      return;
+    }
+    // bound — hide the input and show the QR + secret for the admin to mirror the 2FA locally
+    gaCode.hidden = gaSubmit.hidden = true;
+    gaMsg.textContent = 'Google 2FA привязан. Чтобы продублировать себе — отсканируйте QR или введите секрет вручную:';
+    const img = document.createElement('img');
+    img.src = data.qr;
+    img.alt = '2FA QR';
+    const sec = document.createElement('code');
+    sec.textContent = data.secret;
+    gaQr.append(img, sec);
+  } catch (err) {
+    gaMsg.textContent = `✗ ${err.message}`;
+  } finally {
+    gaSubmit.disabled = false;
+  }
+});
+
 btn.addEventListener('click', async () => {
   try {
     btn.disabled = true;
@@ -261,8 +315,13 @@ btn.addEventListener('click', async () => {
     const { data, error } = await chrome.runtime.sendMessage({ path: '/public/set-agent', body: payload });
     if (error) throw new Error(error);
 
-    const { exp, need } = data;
+    const { exp, need, ga } = data;
     const date = exp ? new Date(exp * 1000).toLocaleString('ru-RU') : null;
+
+    // Google 2FA: сервер выслал код на почту — показываем поле ввода (дальше — /public/ga-verify → QR).
+    // Нет ga — прячем блок (сброс после прошлой привязки / другого агента).
+    if (ga) showGa(host, payload.uid, ga);
+    else gaBox.hidden = true;
 
     if (need && need.length) {
       // agent saved, but still missing API auth — prompt for the missing fields
