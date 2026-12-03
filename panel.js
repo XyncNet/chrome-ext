@@ -73,12 +73,42 @@ let gaCtx = null; // {host, uid} of the agent being set up — for the code-subm
 
 function showCode(step, keepQr = false) {
   if (!keepQr) gaQr.innerHTML = '';
+  gaBox.hidden = false;
+  // step.wait > 0 (cool_down): письма ещё нет — Bybit не шлёт новый код, пока не истечёт окно (бывает на коде ключа
+  // сразу после кода 2FA). Показываем обратный отсчёт и по нулю дёргаем /public/agent-resend — тогда придёт письмо.
+  if (step.wait > 0) return countdownThenResend(step);
   gaCode.value = '';
   gaCode.hidden = gaSubmit.hidden = false;
   const to = step.sent_to ? ` на ${step.sent_to}` : '';
   gaMsg.textContent = `Для ${STEP_TXT[step.op] || step.op} Bybit выслал код${to}. Введите его:`;
-  gaBox.hidden = false;
   gaCode.focus();
+}
+
+function countdownThenResend(step) {
+  gaCode.hidden = gaSubmit.hidden = true;
+  const what = STEP_TXT[step.op] || step.op;
+  let n = step.wait;
+  const tick = async () => {
+    if (n > 0) {
+      gaMsg.textContent = `Код для ${what} можно запросить через ${n} с…`;
+      n -= 1;
+      setTimeout(tick, 1000);
+      return;
+    }
+    gaMsg.textContent = `Запрашиваю код для ${what}…`;
+    try {
+      const { data, error } = await chrome.runtime.sendMessage({ path: '/public/agent-resend', body: gaCtx });
+      if (error) throw new Error(error);
+      if (!data.ok) {
+        gaMsg.textContent = `✗ ${data.err || 'не удалось выслать код'}`;
+        return;
+      }
+      showCode(data.next, true); // wait 0 → ввод; снова >0 → ещё отсчёт
+    } catch (err) {
+      gaMsg.textContent = `✗ ${err.message}`;
+    }
+  };
+  tick();
 }
 
 gaSubmit.addEventListener('click', async () => {
