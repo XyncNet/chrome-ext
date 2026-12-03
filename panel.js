@@ -134,7 +134,8 @@ btn.addEventListener('click', async () => {
       // Bybit: веб-сессия — это secure-token + deviceId, но send/code (привязка 2FA, IP ключа)
       // сидит за Akamai Bot Manager, который пускает только с живыми Akamai-куками
       // _abck/bm_sz/ak_bmsc/bm_sv/bm_mi. Берём их все; обязателен лишь secure-token, остальные — если есть.
-      const names = ['secure-token', 'deviceId', '_abck', 'bm_sz', 'ak_bmsc', 'bm_sv', 'bm_mi'];
+      // _by_l_g_d — значение заголовка `guid`, которым сайт шлёт все x-api (не Akamai, кладётся в jar)
+      const names = ['secure-token', 'deviceId', '_by_l_g_d', '_abck', 'bm_sz', 'ak_bmsc', 'bm_sv', 'bm_mi'];
       const cookies = {};
       for (const name of names) {
         const c = await chrome.cookies.get({ url: tab.url, name });
