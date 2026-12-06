@@ -302,6 +302,7 @@ table:has(.xync-tags) .source td {
 .xync-tags [data-field='scale'] { background: #15803d; }
 .xync-tags [data-field='fix_amounts'] { color: #111; background: #5eead4; }
 .xync-tags [data-field='trans_type'] { background: #c2410c; }
+.xync-tags [data-field='atm_qr'] { color: #111; background: #fdba74; }
 .xync-tags [data-field='contact'] { background: #78350f; }
 .xync-tags [data-field='is_intermediary'] { background: #334155; }
 .xync-tags [data-field='intermed_forbid'] { color: #111; background: #fca5a5; }

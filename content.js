@@ -29,7 +29,7 @@
   const LINE = [
     ['is_intermediary', 'intermed_forbid', 'contact'],
     ['mtl_like', 'abuser'],
-    ['slip', 'lk'],
+    ['slip', 'lk', 'atm_qr'],
     ['slavic', 'cred', STATUS],
     [],
   ];

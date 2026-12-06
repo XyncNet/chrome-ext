@@ -13,7 +13,7 @@
 
   // Fields that only make sense for some ways of paying: shown under `trans_type`, and only once it's filtered to one
   // of these; hidden, they drop out of the filter.
-  const UNDER = { cash_cities: ['cash'], banks: ['sbp', 'card', 'atm_qr'] };
+  const UNDER = { cash_cities: ['cash'], banks: ['sbp', 'card'] };
 
   const stateOf = (field, val) =>
     draft.only[field]?.includes(val) ? 'only' : draft.skip[field]?.includes(val) ? 'skip' : '';
