@@ -125,8 +125,10 @@
     listed(latest);
   }
 
-  // Where the ad's parse stands, and the way forward: unknown ad or its condition's text never got (`cond` null) → load,
-  // not parsed → parse, parsed long ago → parse again. "нет условия" only for a text got and empty (`tags` {}, cond #0).
+  // Where the ad's parse stands, and the way forward: unknown ad → load, not parsed → parse, parsed long ago → parse
+  // again. "нет условия" only for a text got and empty (`tags` {}, cond #0). Parse of an ad without a text of its own
+  // (empty, or never got: 🔄 is in the source row) gives it its own empty condition, parsed from its chats, so its
+  // slots can be set by hand.
   function status(ad) {
     const res = el('div', STATUS);
     const age = Date.now() / 1000 - ad.at;
@@ -137,11 +139,11 @@
     // in the DB, its text never got (the agents were refused); an ad not in the DB is another thing, it says nothing
     else if (ad.known && ad.cond == null) res.append('условие не получено');
     // 🔄 asks the exchange, which gives nothing of an ad its maker shut the viewer out of (hook.js `barred`)
-    const action = !ad.known || ad.cond == null
+    const action = !ad.known
       ? !ad.barred && ['🔄', '/ext/ad-load']
-      : ad.tags === null
+      : !ad.at
         ? ['Parse', '/ext/ad-parse']
-        : ad.at && age > FRESH && ['ReParse', '/ext/ad-parse'];
+        : age > FRESH && ['ReParse', '/ext/ad-parse'];
     if (action) {
       const button = res.appendChild(el('button', '', ad.busy ? '…' : action[0]));
       button.disabled = ad.busy;
