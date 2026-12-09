@@ -26,12 +26,14 @@
   padding-bottom: 8px !important;
 }
 
-.otc-trade-list + .xync-tags:not(:has(+ .source)),
+.otc-trade-list + .xync-tags:not(:has(+ .source, + .atm)),
+.xync-tags.atm:not(:has(+ .source)),
 .xync-tags.source {
   border-bottom: 1px solid #ebebeb;
 }
 
-.xync-tags.source {
+.xync-tags.source,
+.xync-tags.atm {
   padding: 0 24px;
 }
 

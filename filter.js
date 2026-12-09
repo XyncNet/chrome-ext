@@ -10,6 +10,7 @@
   let options; // the reply with the backend's options, kept once it's a good one
   let logins = 0; // a click on the login replaces the one that's waiting
   let loginNote = ''; // how it's going: over what the page says, it would be lost on the way back
+  let snipesOf; // the exchange whose snipes are shown
 
   // Fields that only make sense for some ways of paying: shown under `trans_type`, and only once it's filtered to one
   // of these; hidden, they drop out of the filter.
@@ -55,11 +56,36 @@
     }
   }
 
+  // The user's snipes that act on the tab's exchange (its own and "any exchange"), switched off ones struck through.
+  // Asked again only for another exchange or a page load: refresh() runs on every badge of the page.
+  async function snipes(host) {
+    if (host === snipesOf) return;
+    snipesOf = host;
+    $('snipes').hidden = !host;
+    if (!host) return;
+    $('snipe-list').textContent = '…';
+    const { data, error, status } = await chrome.runtime.sendMessage({ path: `/snipes?host=${host}` });
+    if (host !== snipesOf) return;
+    if (!data) return ($('snipe-list').textContent = status === 401 ? 'Нужен вход в Xync' : error);
+    const any = 'любая биржа';
+    $('snipe-list').replaceChildren(
+      ...(data.items.length ? data.items : [null]).map((s) => {
+        const row = document.createElement('div');
+        if (!s) return Object.assign(row, { textContent: 'нет' });
+        const side = s.is_sell ? `купить ${s.coin}/${s.cur} ≤` : `продать ${s.coin}/${s.cur} ≥`;
+        row.textContent = `${side} ${s.price}, лимит от ${s.min_fiat}${s.ex_id ? '' : `, ${any}`}`;
+        row.className = s.status === false ? 'off' : '';
+        return row;
+      }),
+    );
+  }
+
   async function refresh() {
     [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     // The address is readable only on the hosts the extension has rights to.
     $('off').hidden = !!tab.url;
     $('send').hidden = !tab.url;
+    snipes(tab.url && new URL(tab.url).host);
     const state = await chrome.tabs.sendMessage(tab.id, {}).catch(() => null); // no content.js here
     $('xync').hidden = !state?.on;
     if (!state?.on) return;
@@ -111,11 +137,17 @@
   }
 
   $('login').onclick = login;
+  // The deals of our agents with their chats: a window of its own (background.js), the panel is too narrow for a chat.
+  $('deals').onclick = () => chrome.runtime.sendMessage({ deals: '' });
   $('apply').onclick = () => send(draft);
   $('reset').onclick = () => send({ only: {}, skip: {} });
 
   chrome.tabs.onActivated.addListener(refresh);
-  chrome.tabs.onUpdated.addListener((_id, { status }) => status === 'complete' && refresh());
+  chrome.tabs.onUpdated.addListener((_id, { status }) => {
+    if (status !== 'complete') return;
+    snipesOf = undefined; // a load may follow a login or a change of the snipes in the web app
+    refresh();
+  });
   chrome.runtime.onMessage.addListener((msg) => {
     if ('badge' in msg) refresh();
   });

@@ -84,6 +84,12 @@ tr:has(+ .xync-tags)::after {
   border: 1px dashed #fff;
 }
 
+/* A field whose value is false (`offs`): its hue hatched, so "no" differs from "yes" at a glance, not by the text
+   alone. More specific than the fields' colors below, whose `background` would reset the image. */
+.xync-tags span.off {
+  background-image: repeating-linear-gradient(-45deg, rgb(0 0 0 / 35%) 0 2px, rgb(255 255 255 / 35%) 2px 4px, transparent 4px 7px);
+}
+
 /* A field the parse has no value for: its name, barely there till the pointer finds it. */
 .xync-tags span.blank {
   opacity: 0.15;
@@ -132,7 +138,8 @@ tr:has(+ .xync-tags)::after {
 
 /* The condition under the fields, across the columns. width: a cell of them all takes none of the
    first column's. */
-table:has(.xync-tags) .source td {
+table:has(.xync-tags) .source td,
+table:has(.xync-tags) .atm td {
   width: auto !important;
 }
 
@@ -166,6 +173,22 @@ table:has(.xync-tags) .source td {
   margin-right: 8px;
   color: #dc2626;
   font-weight: 400;
+}
+
+/* The ATMs of an ad with cash by QR, across the columns, in the hue of `atm_qr`; none yet — red: they're required. */
+.xync-tags.atm > * {
+  padding: 0 0 10px !important;
+}
+
+.xync-tags.atm span {
+  display: inline-block;
+  color: #111;
+  background: #fdba74;
+}
+
+.xync-tags.atm span.need {
+  color: #fff;
+  background: #dc2626;
 }
 
 /* The fix of a tag: over the page, its own colors on Bybit's light and dark themes alike. */
@@ -217,6 +240,7 @@ table:has(.xync-tags) .source td {
 
 .xync-fix form {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   width: 100%;
 }
@@ -268,6 +292,38 @@ table:has(.xync-tags) .source td {
   flex: 1;
   min-width: 220px;
   padding: 1px 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  color: #111;
+  background: #fff;
+  font: inherit;
+}
+
+/* The ATMs' form: a line per ATM. */
+.xync-fix.atm {
+  max-width: 560px;
+}
+
+.xync-fix .lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+
+.xync-fix .line {
+  display: flex;
+  gap: 4px;
+}
+
+.xync-fix .line input:not([type='checkbox']) {
+  flex: none;
+  width: 84px;
+  min-width: 0;
+}
+
+.xync-fix select {
+  padding: 1px 4px;
   border: 1px solid #cbd5e1;
   border-radius: 4px;
   color: #111;

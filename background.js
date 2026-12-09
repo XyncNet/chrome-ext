@@ -170,10 +170,18 @@ chrome.webRequest.onBeforeRequest.addListener(({ tabId, url }) => void cut(tabId
   types: ['main_frame'],
 });
 
-// Xync API for content.js and the panel: bound by the page's CORS, content.js can't reach
+// Xync API for content.js, the panel and the deals' window: bound by the page's CORS, content.js can't reach
 // api.xync.net itself, this worker can (host_permissions). The login's token comes in the
 // `Authorization` response header and is kept here for good: the backend renews an expired
 // one by itself.
+// A file goes back as a data URL: a message carries JSON only.
+const dataUrl = (blob) =>
+  new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.readAsDataURL(blob);
+  });
+
 async function api({ path, body }) {
   const { token } = await chrome.storage.local.get('token');
   const headers = { ...(token && { Authorization: token }), ...(body && { 'content-type': 'application/json' }) };
@@ -182,8 +190,10 @@ async function api({ path, body }) {
     const res = await fetch(`${(await ENV).API}${path}`, init);
     const auth = res.headers.get('authorization');
     if (auth) await chrome.storage.local.set({ token: auth });
+    if (!res.ok) return { status: res.status, error: `Xync ${res.status}: ${await res.text()}` };
+    if (!res.headers.get('content-type')?.includes('json')) return { data: await dataUrl(await res.blob()) }; // a file
     const text = await res.text();
-    return res.ok ? { data: text && JSON.parse(text) } : { status: res.status, error: `Xync ${res.status}: ${text}` };
+    return { data: text && JSON.parse(text) };
   } catch (e) {
     return { error: `Xync: ${e.message}` };
   }
@@ -191,6 +201,9 @@ async function api({ path, body }) {
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if ('badge' in msg) chrome.action.setBadgeText({ tabId: sender.tab.id, text: msg.badge });
+  // The deals' window, from the panel (all) or from an ad (its maker's: `?host=&ad=&nick=`): a content script can't
+  // open a window, the panel's button comes here too so that both open it alike.
+  else if ('deals' in msg) chrome.windows.create({ url: `deals.html${msg.deals}`, type: 'popup', width: 1280, height: 800 });
   else if ('setProxy' in msg) {
     setProxy(msg.setProxy).then(() => reply({ data: true })).catch((e) => reply({ error: e.message }));
     return true;

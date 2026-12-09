@@ -35,7 +35,7 @@
   ];
   const saved = JSON.parse(localStorage.getItem(FILTER));
 
-  let ads = []; // current listing in page order: [{id, nick, src, barred, known, tags, at, cond, pending, upd, masked, txt, names, busy, err}]
+  let ads = []; // current listing in page order: [{id, nick, src, barred, known, tags, at, cond, pending, offs, upd, masked, txt, names, atm, busy, err}]
   let latest = null; // the same as hook.js gave it
   let listing = 0; // latest listing's number: an older one's late reply must not win
   let timer = 0;
@@ -153,8 +153,8 @@
     return res;
   }
 
-  // The condition across the page's columns: reading the ad from the exchange again, how long ago that
-  // last was, and the text: "пусто" — got and empty, "не получено" — the exchange never gave it. Errors too, there's
+  // The condition across the page's columns: reading the ad from the exchange again, our deals with its maker, how long
+  // ago it was last read, and the text: "пусто" — got and empty, "не получено" — the exchange never gave it. Errors too, there's
   // room here.
   function source(row, ad) {
     const isTr = row.tagName === 'TR';
@@ -166,6 +166,9 @@
       button.disabled = ad.busy;
       button.onclick = () => act(ad, '/ext/ad-load');
     }
+    // Our agents' deals with the ad's maker, in the deals' window (deals.js)
+    const query = new URLSearchParams({ host: location.host, ad: ad.id, nick: ad.nick });
+    cell.appendChild(el('button', '', 'сделки')).onclick = () => chrome.runtime.sendMessage({ deals: `?${query}` });
     const checked = cell.appendChild(el('time', '', ago(Date.now() / 1000 - ad.upd)));
     checked.title = `Сверено с биржей ${new Date(ad.upd * 1000).toLocaleString()}`;
     if (ad.err) cell.appendChild(el('b', '', ad.err));
@@ -239,9 +242,9 @@
     };
   }
 
-  // A click on a slot, parsed or not.
+  // The popover under a slot, "…" in its note till the slot's data comes.
   // Outside of the body: what's in it wakes the observer, and rebuilt rows lose the next click.
-  async function fix(anchor, ad, field) {
+  function popover(anchor) {
     const { left, bottom } = anchor.getBoundingClientRect();
     closeFix();
     const pop = (fixer = el('div', FIX));
@@ -252,21 +255,30 @@
     };
     document.documentElement.append(pop);
     place();
+    return { pop, note, place };
+  }
+
+  // Sends what the popover says; done, it goes and the listing is asked for again.
+  async function save(pop, note, path, body) {
+    pop.inert = true;
+    note.textContent = '…';
+    const { error } = await api(path, body);
+    pop.inert = false;
+    note.textContent = error ?? '';
+    if (error) return;
+    pop.remove();
+    report('');
+    listed(latest);
+  }
+
+  // A click on a slot, parsed or not.
+  async function fix(anchor, ad, field) {
+    const { pop, note, place } = popover(anchor);
     const { data, error } = await api(`/ext/cond-opts?cond_id=${ad.cond}`);
     note.textContent = error ?? '';
     if (!data) return;
 
-    async function send(name, value, side) {
-      pop.inert = true;
-      note.textContent = '…';
-      const { error } = await api('/ext/cond-fix', { cond_id: ad.cond, field: name, value, side });
-      pop.inert = false;
-      note.textContent = error ?? '';
-      if (error) return;
-      pop.remove();
-      report('');
-      listed(latest);
-    }
+    const send = (name, value, side) => save(pop, note, '/ext/cond-fix', { cond_id: ad.cond, field: name, value, side });
 
     function edit(name) {
       const spec = data[name];
@@ -297,11 +309,79 @@
     res.dataset.field = field;
     res.title = res.textContent;
     res.classList.toggle('pending', !!(tag && ad.pending));
+    res.classList.toggle('off', !!(tag && ad.offs?.includes(field))); // false: «нет» видно и без текста
     if (ad.cond && res.textContent) {
       res.classList.add('fix');
       res.classList.toggle('blank', !tag);
       res.onclick = () => fix(res, ad, field);
     }
+    return res;
+  }
+
+  // The ATMs of an ad with cash by QR (`atm` of ad-tags; null: not such an ad) — required: till one is set the line
+  // says so in red. A click opens their form, the whole list at once: bank, from what sum, how much cash is left, the
+  // rate and how it's set (none: the ad's own).
+  async function atmForm(anchor, ad) {
+    const { pop, note, place } = popover(anchor);
+    const { data, error } = await api(`/ext/atm-opts?host=${location.host}&id=${ad.id}`);
+    note.textContent = error ?? '';
+    if (!data) return;
+    const form = el('form');
+    const list = form.appendChild(el('div', 'lines'));
+    const select = (opts, value, none) => {
+      const res = el('select');
+      if (none) res.append(new Option(none, ''));
+      for (const [v, label] of Object.entries(opts)) res.append(new Option(label, v));
+      res.value = value ?? '';
+      return res;
+    };
+    const num = (value, placeholder, step) =>
+      Object.assign(el('input'), { type: 'number', min: 0, step, value: value ?? '', placeholder, title: placeholder });
+    const line = (l = {}) => {
+      const row = list.appendChild(el('div', 'line'));
+      // empty sums are the ad's: its min and max limits (`AtmOffer.replace`), as an empty kind is its rate
+      const [min, amount] = [num(l.min_limit, 'от: мин.', 1), num(l.amount, 'ост.: макс.', 1)];
+      const rate = num(l.rate, 'курс', 'any');
+      const typ = select(data.typs, l.typ, 'курс объявы');
+      typ.onchange = () => {
+        rate.required = !!typ.value; // the rate goes with its kind
+        rate.disabled = !typ.value;
+      };
+      typ.onchange();
+      const drop = el('button', 'drop', '×');
+      drop.type = 'button';
+      drop.onclick = () => row.remove();
+      row.append(select(data.banks, l.pm ?? Object.keys(data.banks)[0]), min, amount, rate, typ, drop);
+    };
+    (data.lines.length ? data.lines : [{}]).forEach(line);
+    const more = form.appendChild(el('button', '', '+ банкомат'));
+    more.type = 'button';
+    more.onclick = () => line();
+    form.appendChild(el('button', '', 'OK'));
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const lines = [...list.children].map((row) => {
+        const [pm, min, amount, rate, typ] = row.querySelectorAll('select, input');
+        const sum = (input) => (input.value === '' ? null : +input.value);
+        const r = { pm: pm.value, min_limit: sum(min), amount: sum(amount) };
+        return typ.value ? { ...r, rate: +rate.value, typ: typ.value } : r;
+      });
+      save(pop, note, '/ext/atm-offers', { host: location.host, id: ad.id, lines });
+    };
+    pop.classList.add('atm');
+    pop.replaceChildren(el('i', '', 'Банкоматы'), form, note);
+    place();
+  }
+
+  function atmLine(row, ad) {
+    const isTr = row.tagName === 'TR';
+    const res = el(isTr ? 'tr' : 'div', `${BOX} atm`);
+    const cell = res.appendChild(el(isTr ? 'td' : 'div'));
+    if (isTr) cell.colSpan = row.children.length;
+    const tag = cell.appendChild(el('span', 'fix', `🏧 ${ad.atm || 'банкоматы не заданы — заполнить'}`));
+    tag.classList.toggle('need', !ad.atm);
+    tag.title = tag.textContent;
+    tag.onclick = () => atmForm(tag, ad);
     return res;
   }
 
@@ -332,7 +412,8 @@
     for (const old of document.querySelectorAll(`.${BOX}`)) old.remove();
     if (!ads.length) return;
     const rows = placed();
-    for (const [row, ad] of rows) row.after(box(row, ad), ...(ad.upd ? [source(row, ad)] : []));
+    for (const [row, ad] of rows)
+      row.after(box(row, ad), ...(ad.atm != null ? [atmLine(row, ad)] : []), ...(ad.upd ? [source(row, ad)] : []));
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
     // HTX fills its rows hidden and then shows them by a style, which the observer doesn't watch: it would wake on
     // every hover. So a listing not all found is looked for again, for a few seconds.

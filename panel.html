@@ -18,6 +18,10 @@
     #ga-qr code { display: block; margin-top: 8px; font-size: 12px; word-break: break-all; user-select: all; }
     #xync { margin-top: 12px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 12px; text-align: left; }
     #xync button { padding: 6px 12px; font-size: 13px; }
+    #snipes { margin-top: 12px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 12px; text-align: left; }
+    #snipe-list div { margin-top: 4px; }
+    #snipe-list .off { color: #9ca3af; text-decoration: line-through; }
+    #deals { margin-top: 12px; padding: 6px 12px; font-size: 13px; }
     #note { margin-bottom: 8px; color: #dc2626; overflow-wrap: anywhere; }
     #note:empty { display: none; }
     #hint { margin-bottom: 8px; color: #555; }
@@ -50,6 +54,8 @@
       <button id="reset">Сбросить</button>
     </div>
   </div>
+  <div id="snipes" hidden><b>Снайпы на этой бирже</b><div id="snipe-list"></div></div>
+  <button id="deals">Сделки агентов</button>
   <script src="env.js"></script>
   <script src="panel.js"></script>
   <script src="filter.js"></script>
