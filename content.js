@@ -307,6 +307,9 @@
     if (key === 'Escape') closeFix();
   });
 
+  // Computed on the server from the other fields (`schema.inter`): shown, never set by hand.
+  const CALC = new Set(['is_intermediary']);
+
   function slot(ad, field) {
     const tag = ad.tags?.[field];
     // No parse, no field to set: the fix would make one out of nothing.
@@ -315,7 +318,7 @@
     res.title = res.textContent;
     res.classList.toggle('pending', !!(tag && ad.pending));
     res.classList.toggle('off', !!(tag && ad.offs?.includes(field))); // false: «нет» видно и без текста
-    if (ad.cond && res.textContent) {
+    if (ad.cond && res.textContent && !CALC.has(field)) {
       res.classList.add('fix');
       res.classList.toggle('blank', !tag);
       res.onclick = () => fix(res, ad, field);
