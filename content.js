@@ -117,7 +117,12 @@
     ad.err = '';
     render();
     const load = path === '/ext/ad-load' && ad.src; // an ad the backend doesn't know: where it's to be found
-    const { error } = await api(path, { host: location.host, id: ad.id, ...load });
+    const { status, error } = await api(path, { host: location.host, id: ad.id, ...load });
+    // 410: the ad is gone from the exchange — say so, and read the page again: the row is stale
+    if (status === 410) {
+      alert(`Объява ${ad.id} уже снята с биржи — страница обновится`);
+      return location.reload();
+    }
     ad.busy = false;
     ad.err = error;
     if (error) return render();
