@@ -116,6 +116,16 @@ tr:has(+ .xync-tags)::after {
   background: none;
 }
 
+/* A contact: a link to its chat (`chats` of content.js), in the exchange's links' color; the rest of the tag fixes. */
+.xync-tags span a {
+  color: var(--xync-accent);
+  text-decoration: none;
+}
+
+.xync-tags span a:hover {
+  text-decoration: underline;
+}
+
 /* A parse sent by a non-admin the admin hasn't approved yet. */
 .xync-tags span.pending {
   border-style: dashed;

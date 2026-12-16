@@ -308,6 +308,30 @@
   // Computed on the server from the other fields (`schema.inter`): shown, never set by hand.
   const CALC = new Set(['is_intermediary']);
 
+  // A contact of the parse → its chat: "@nick" (the backend's mark of a Telegram nick) and t.me/… — Telegram, a phone —
+  // WhatsApp, in full international form (a Russian 8… is 7…). Anything else (a nick of an unknown messenger, an
+  // email) stays text.
+  function chat(contact) {
+    const tg = contact.match(/^(?:@|(?:https?:\/\/)?t\.me\/)(\w+)$/)?.[1];
+    if (tg) return `https://t.me/${tg}`;
+    if (!/^\+?[\d\s()-]{9,}$/.test(contact)) return null;
+    const phone = contact.replace(/\D/g, '').replace(/^8(\d{10})$/, '7$1');
+    return `https://web.whatsapp.com/send/?phone=${phone}&type=phone_number`;
+  }
+
+  // The contacts of a tag, by commas, each one a link to its chat. A click on a link opens it, the rest of the tag fixes.
+  function chats(tag) {
+    return tag.split(', ').flatMap((contact, i) => {
+      const href = chat(contact);
+      let res = contact;
+      if (href) {
+        res = Object.assign(el('a', '', contact), { href, title: href, target: '_blank', rel: 'noopener' });
+        res.onclick = (e) => e.stopPropagation();
+      }
+      return i ? [', ', res] : [res];
+    });
+  }
+
   function slot(ad, field) {
     const tag = ad.tags?.[field];
     // No parse, no field to set: the fix would make one out of nothing. A name in place of a value is faint, also where
@@ -315,6 +339,7 @@
     const res = el('span', tag ? '' : 'blank', tag ?? (ad.at && ad.names?.[field]));
     res.dataset.field = field;
     res.title = res.textContent;
+    if (tag && field === 'contact') res.replaceChildren(...chats(tag));
     res.classList.toggle('pending', !!(tag && ad.pending));
     res.classList.toggle('off', !!(tag && ad.offs?.includes(field))); // false: «нет» видно и без текста
     if (ad.cond && res.textContent && !CALC.has(field)) {
