@@ -12,10 +12,15 @@
   padding: 0 !important;
 }
 
-.otc-trade-list + .xync-tags > :nth-child(-n + 2) { width: 240px; }
-.otc-trade-list + .xync-tags > :nth-child(3) { width: 200px; }
-.otc-trade-list + .xync-tags > :nth-child(4) { width: 270px; }
-.otc-trade-list + .xync-tags > :nth-child(5) { width: 100px; }
+/* The columns made to fit while the boxes are there, the header's too: HTX gives the price, a number, as much as the
+   maker, and the payment, which here holds our fields of it too, little. */
+body:has(.otc-trade-list + .xync-tags) :is(.table-header, .info-wrapper) > .col.price { width: 160px !important; }
+body:has(.otc-trade-list + .xync-tags) :is(.table-header, .info-wrapper) > .col.payment { width: 350px !important; }
+
+/* The maker's part under the columns before the payment (240, 160, 200 and their gaps), the status under the payment
+   and the button. */
+.otc-trade-list + .xync-tags > :first-child { width: 648px; }
+.otc-trade-list + .xync-tags > :last-child { width: 474px; }
 
 /* A part of the ad above: closer to it, with HTX's divider under it, not between. */
 .otc-trade-list:has(+ .xync-tags) {
@@ -40,4 +45,21 @@
 /* HTX centers the payment methods in their column, our fields of it start at the top like the rest. */
 .col.payment:has(> .xync-tags) {
   align-items: flex-start !important;
+}
+
+/* Xync's tags in HTX's look: the pills of its payment methods, the mark a dot. */
+.xync-tags,
+.xync-fix {
+  --xync-font: harmonyos-sans, 'PingFang SC', 'Helvetica Neue', Arial, sans-serif;
+  --xync-text: #000;
+  --xync-muted: #8c8c8c;
+  --xync-line: #ddd;
+  --xync-chip: #f6f6f6;
+  --xync-float: #fff;
+  --xync-accent: #007fff;
+  --xync-danger: #f04a4a;
+  --xync-radius: 11px;
+  --xync-mark-w: 5px;
+  --xync-mark-h: 5px;
+  --xync-mark-r: 50%;
 }

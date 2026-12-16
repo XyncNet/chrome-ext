@@ -42,3 +42,21 @@ table:has(.xync-tags) :is(th, td):nth-child(4) { width: 36% !important; }
 td:has(> .xync-tags.bare) > :not(.xync-tags) {
   display: none !important;
 }
+
+/* Xync's tags in Bybit's look: its secondary badge, the mark a bar, as before its payment methods; its colors, so its
+   dark theme turns them too. */
+.xync-tags,
+.xync-fix {
+  --xync-font: Inter, system-ui, sans-serif;
+  --xync-text: var(--bds-gray-t1-title, #000);
+  --xync-muted: var(--bds-gray-t2, #7f838a);
+  --xync-line: var(--bds-gray-ele-border, #dde1e5);
+  --xync-chip: var(--bds-badge-type-secondary-bg-color, rgb(56 68 82 / 6%));
+  --xync-float: var(--bds-gray-bg-float, #fff);
+  --xync-accent: var(--bds-brand-700-normal, #ff9c2e);
+  --xync-danger: var(--bds-red-700-normal, #f63649);
+  --xync-radius: 4px;
+  --xync-mark-w: 2px;
+  --xync-mark-h: 10px;
+  --xync-mark-r: 0;
+}

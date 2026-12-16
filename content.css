@@ -1,9 +1,27 @@
-/* The parse's tags of the boxes Xync puts on an exchange's P2P listing, the same on every exchange: the page's
-   own layout is in bybit.css and htx.css. */
+/* The parse's tags of the boxes Xync puts on an exchange's P2P listing: where they go, the same on every exchange.
+   How they look is the exchange's own, so that they read as a part of its page: bybit.css and htx.css set the
+   --xync-* below (the defaults are for an exchange without them) and the page's own layout. */
+
+.xync-tags,
+.xync-fix {
+  --xync-font: system-ui, sans-serif;
+  --xync-text: #121214;
+  --xync-muted: #81858c;
+  --xync-line: #dde1e5; /* borders */
+  --xync-chip: rgb(56 68 82 / 6%); /* a tag's ground, under its field's hue */
+  --xync-tint: 10%; /* how much of the hue it takes */
+  --xync-float: #fff; /* the popover's ground */
+  --xync-accent: #2563eb;
+  --xync-danger: #dc2626;
+  --xync-radius: 4px; /* a tag's */
+  --xync-mark-w: 6px; /* the mark before a tag's text, in its field's hue */
+  --xync-mark-h: 6px;
+  --xync-mark-r: 50%;
+}
 
 .xync-tags {
   grid-column: 1 / -1;
-  font: 600 12px/22px system-ui, sans-serif;
+  font: 500 12px/22px var(--xync-font);
 }
 
 /* A part of the ad above: closer to it, with Bybit's divider under it, not between. !important:
@@ -22,24 +40,21 @@ tr:has(+ .xync-tags)::after {
   display: none !important;
 }
 
-/* Slots: a fixed grid of three, so a field keeps its place in every ad and the ones above and below
-   it line up. width 0: however long the text, it doesn't get to move Bybit's columns. */
-.xync-tags > * > div,
+/* Slots: a fixed grid, so a field keeps its place in every ad and the ones above and below it line up. width 0:
+   however long the text, it doesn't get to move Bybit's columns. The maker's: two rows of five, under the nick; the
+   payment's: three of three, in its cell. */
+.xync-tags .maker,
 .xync-tags.payment {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-auto-rows: 22px;
-  gap: 3px 4px;
+  gap: 4px;
   width: 0;
   min-width: 100%;
 }
 
-.xync-tags > :first-child > div {
-  grid-template-columns: 84px 76px minmax(0, 1fr);
-}
-
-.xync-tags > :nth-child(2) > div {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.xync-tags .maker {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 /* The line's gap between columns, so that the grid is the same as the one under it. */
@@ -51,78 +66,99 @@ tr:has(+ .xync-tags)::after {
   grid-column: span 2;
 }
 
+/* A tag: the exchange's own badge, its mark in the field's hue. A border always, so that the states below change only
+   its color and the tag stays the size of the others. */
 .xync-tags span {
+  box-sizing: border-box;
   justify-self: start;
   max-width: 100%;
-  padding: 0 6px;
+  height: 22px;
+  padding: 0 7px;
   overflow: hidden;
-  border-radius: 4px;
-  color: #fff;
-  background: #64748b;
+  border: 1px solid transparent;
+  border-radius: var(--xync-radius);
+  color: var(--xync-text);
+  background: color-mix(in srgb, var(--hue, var(--xync-muted)) var(--xync-tint), var(--xync-chip));
+  font: 500 12px/20px var(--xync-font);
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.xync-tags span::before {
+  content: '';
+  display: inline-block;
+  width: var(--xync-mark-w);
+  height: var(--xync-mark-h);
+  margin: 0 6px 1px 0;
+  border-radius: var(--xync-mark-r);
+  background: var(--hue, var(--xync-muted));
+  vertical-align: middle;
 }
 
 .xync-tags span:empty {
   visibility: hidden;
 }
 
-/* A click fixes it. Inside: its neighbours and the cell would clip an outline. */
+/* A click fixes it. */
 .xync-tags span.fix {
   cursor: pointer;
 }
 
 .xync-tags span.fix:hover {
-  box-shadow: inset 0 0 0 2px #2563eb;
+  border-color: var(--xync-accent);
 }
 
-/* A parse sent by a non-admin the admin hasn't approved yet. The border eats the padding and the margins the height:
-   the tag stays the size of the others. */
-.xync-tags span.pending {
-  margin: -1px 0;
-  padding: 0 5px;
-  border: 1px dashed #fff;
-}
-
-/* A field whose value is false (`offs`): its hue hatched, so "no" differs from "yes" at a glance, not by the text
-   alone. More specific than the fields' colors below, whose `background` would reset the image. */
+/* A field whose value is false (`offs`): outlined, not filled, and quieter, so "no" differs from "yes" at a glance,
+   not by the text alone. */
 .xync-tags span.off {
-  background-image: repeating-linear-gradient(-45deg, rgb(0 0 0 / 35%) 0 2px, rgb(255 255 255 / 35%) 2px 4px, transparent 4px 7px);
+  border-color: var(--xync-line);
+  color: var(--xync-muted);
+  background: none;
 }
 
-/* A field the parse has no value for: its name, barely there till the pointer finds it. */
+/* A parse sent by a non-admin the admin hasn't approved yet. */
+.xync-tags span.pending {
+  border-style: dashed;
+  border-color: var(--xync-muted);
+}
+
+/* A field the parse has no value for: its name, no ground, barely there till the pointer finds it. */
 .xync-tags span.blank {
-  opacity: 0.15;
+  background: none;
+  opacity: 0.3;
 }
 
 .xync-tags span.blank:hover {
   opacity: 1;
 }
 
-.xync-tags .status {
-  display: flex;
-  width: max-content;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  color: #81858c;
-  font-weight: 400;
-  white-space: nowrap;
-}
-
-.xync-tags .status button {
-  padding: 0 7px;
+/* The buttons of the box and of its source line: the exchange's outlined ones. */
+.xync-tags button {
+  box-sizing: border-box;
+  height: 20px;
+  padding: 0 8px;
   border: 1px solid currentColor;
-  border-radius: 4px;
-  color: #2563eb;
+  border-radius: 10px;
+  color: var(--xync-accent);
   background: none;
-  font: 600 12px/20px system-ui, sans-serif;
+  font: 500 12px/18px var(--xync-font);
   cursor: pointer;
 }
 
-.xync-tags .status button:disabled {
-  color: #81858c;
+.xync-tags button:disabled {
+  color: var(--xync-muted);
   cursor: wait;
+}
+
+.xync-tags .status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 22px;
+  color: var(--xync-muted);
+  font-weight: 400;
+  white-space: nowrap;
 }
 
 .xync-tags .status time {
@@ -132,46 +168,39 @@ tr:has(+ .xync-tags)::after {
 
 .xync-tags .status b {
   overflow: hidden;
-  color: #dc2626;
+  color: var(--xync-danger);
+  font-weight: 400;
   text-overflow: ellipsis;
 }
 
-/* The condition under the fields, across the columns. width: a cell of them all takes none of the
-   first column's. */
-table:has(.xync-tags) .source td,
-table:has(.xync-tags) .atm td {
+/* The line's parts and the condition under it, across the columns: a cell of several takes none of the width Bybit's
+   columns get (bybit.css), and is the more specific for it. */
+table:has(.xync-tags) tr.xync-tags > td {
   width: auto !important;
+  min-width: 0 !important;
 }
 
 .xync-tags.source > * {
   padding: 0 0 12px !important;
-  color: #81858c;
-  font: 400 11px/16px system-ui, sans-serif;
+  color: var(--xync-muted);
+  font: 400 12px/20px var(--xync-font);
   overflow-wrap: anywhere;
 }
 
 .xync-tags.source button {
   margin-right: 6px;
-  padding: 0 4px;
-  border: 1px solid currentColor;
-  border-radius: 4px;
-  background: none;
-  font: inherit;
-  cursor: pointer;
-}
-
-.xync-tags.source button:disabled {
-  cursor: wait;
+  vertical-align: top;
 }
 
 .xync-tags.source time {
   margin-right: 8px;
-  font-weight: 600;
+  color: var(--xync-text);
+  font-weight: 500;
 }
 
 .xync-tags.source b {
   margin-right: 8px;
-  color: #dc2626;
+  color: var(--xync-danger);
   font-weight: 400;
 }
 
@@ -182,16 +211,14 @@ table:has(.xync-tags) .atm td {
 
 .xync-tags.atm span {
   display: inline-block;
-  color: #111;
-  background: #fdba74;
 }
 
 .xync-tags.atm span.need {
-  color: #fff;
-  background: #dc2626;
+  --hue: var(--xync-danger);
+  color: var(--xync-danger);
 }
 
-/* The fix of a tag: over the page, its own colors on Bybit's light and dark themes alike. */
+/* The fix of a tag: over the page, in the exchange's colors (on Bybit's dark theme too). */
 .xync-fix {
   position: absolute;
   z-index: 100000;
@@ -201,12 +228,12 @@ table:has(.xync-tags) .atm td {
   width: max-content;
   max-width: 320px;
   padding: 8px;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  color: #111;
-  background: #fff;
+  border: 1px solid var(--xync-line);
+  border-radius: 8px;
+  color: var(--xync-text);
+  background: var(--xync-float);
   box-shadow: 0 4px 16px rgb(0 0 0 / 25%);
-  font: 600 12px/20px system-ui, sans-serif;
+  font: 500 12px/20px var(--xync-font);
 }
 
 .xync-fix[inert] {
@@ -215,27 +242,27 @@ table:has(.xync-tags) .atm td {
 
 .xync-fix button {
   padding: 1px 8px;
-  border: 1px solid #cbd5e1;
-  border-radius: 4px;
-  color: #111;
-  background: #f1f5f9;
+  border: 1px solid var(--xync-line);
+  border-radius: var(--xync-radius);
+  color: var(--xync-text);
+  background: var(--xync-chip);
   font: inherit;
   cursor: pointer;
 }
 
 .xync-fix button:hover {
-  border-color: #2563eb;
+  border-color: var(--xync-accent);
 }
 
 .xync-fix button:disabled {
-  border-color: #2563eb;
-  color: #2563eb;
+  border-color: var(--xync-accent);
+  color: var(--xync-accent);
   background: none;
   cursor: default;
 }
 
 .xync-fix .drop {
-  color: #dc2626;
+  color: var(--xync-danger);
 }
 
 .xync-fix form {
@@ -247,7 +274,7 @@ table:has(.xync-tags) .atm td {
 
 .xync-fix i {
   width: 100%;
-  color: #64748b;
+  color: var(--xync-muted);
   font-style: normal;
   font-weight: 400;
 }
@@ -292,10 +319,10 @@ table:has(.xync-tags) .atm td {
   flex: 1;
   min-width: 220px;
   padding: 1px 6px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--xync-line);
   border-radius: 4px;
-  color: #111;
-  background: #fff;
+  color: var(--xync-text);
+  background: var(--xync-float);
   font: inherit;
 }
 
@@ -324,16 +351,16 @@ table:has(.xync-tags) .atm td {
 
 .xync-fix select {
   padding: 1px 4px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--xync-line);
   border-radius: 4px;
-  color: #111;
-  background: #fff;
+  color: var(--xync-text);
+  background: var(--xync-float);
   font: inherit;
 }
 
 .xync-fix b {
   width: 100%;
-  color: #dc2626;
+  color: var(--xync-danger);
   font-weight: 400;
   overflow-wrap: anywhere;
 }
@@ -342,23 +369,23 @@ table:has(.xync-tags) .atm td {
   display: none;
 }
 
-/* A color per parsed field, the same in every ad; paired fields share a hue. Solid, so a tag
-   reads alike on Bybit's light and dark themes. */
-.xync-tags [data-field='banks'] { background: #1d4ed8; }
-.xync-tags [data-field='cash_cities'] { background: #0f766e; }
-.xync-tags [data-field='from_party'] { background: #7c3aed; }
-.xync-tags [data-field='to_party'] { color: #111; background: #c4b5fd; }
-.xync-tags [data-field='lk'] { color: #111; background: #a3e635; }
-.xync-tags [data-field='ppo'] { color: #111; background: #22d3ee; }
-.xync-tags [data-field='slip'] { color: #111; background: #facc15; }
-.xync-tags [data-field='abuser'] { background: #be123c; }
-.xync-tags [data-field='slavic'] { color: #111; background: #f9a8d4; }
-.xync-tags [data-field='cred'] { color: #111; background: #fb923c; }
-.xync-tags [data-field='mtl_like'] { background: #a21caf; }
-.xync-tags [data-field='scale'] { background: #15803d; }
-.xync-tags [data-field='fix_amounts'] { color: #111; background: #5eead4; }
-.xync-tags [data-field='trans_type'] { background: #c2410c; }
-.xync-tags [data-field='atm_qr'] { color: #111; background: #fdba74; }
-.xync-tags [data-field='contact'] { background: #78350f; }
-.xync-tags [data-field='is_intermediary'] { background: #334155; }
-.xync-tags [data-field='intermed_forbid'] { color: #111; background: #fca5a5; }
+/* A hue per parsed field, the same in every ad and on every exchange, for the mark before its text and a tint of its
+   ground; paired fields share a hue. */
+.xync-tags [data-field='banks'] { --hue: #1d4ed8; }
+.xync-tags [data-field='cash_cities'] { --hue: #0f766e; }
+.xync-tags [data-field='from_party'] { --hue: #7c3aed; }
+.xync-tags [data-field='to_party'] { --hue: #a78bfa; }
+.xync-tags [data-field='lk'] { --hue: #65a30d; }
+.xync-tags [data-field='ppo'] { --hue: #0891b2; }
+.xync-tags [data-field='slip'] { --hue: #eab308; }
+.xync-tags [data-field='abuser'] { --hue: #e11d48; }
+.xync-tags [data-field='slavic'] { --hue: #ec4899; }
+.xync-tags [data-field='cred'] { --hue: #f97316; }
+.xync-tags [data-field='mtl_like'] { --hue: #a21caf; }
+.xync-tags [data-field='scale'] { --hue: #15803d; }
+.xync-tags [data-field='fix_amounts'] { --hue: #14b8a6; }
+.xync-tags [data-field='trans_type'] { --hue: #c2410c; }
+.xync-tags [data-field='atm_qr'], .xync-tags.atm span { --hue: #f59e0b; }
+.xync-tags [data-field='contact'] { --hue: #92400e; }
+.xync-tags [data-field='is_intermediary'] { --hue: #475569; }
+.xync-tags [data-field='intermed_forbid'] { --hue: #f87171; }

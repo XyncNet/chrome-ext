@@ -1,6 +1,7 @@
 // On the P2P pages of Bybit (USDT/RUB) and HTX (USDT/RUB, USDT/THB): shows what Xync knows of an ad's condition,
-// each parsed field in a place of its own: of the payment in the page's payment cell, instead of its methods, the rest
-// in a line under the ad, with a button to get what's missing. Keeps the filter set in the panel (filter.js). Anyone sees the fields the parse has missed, faintly: a click sets any
+// each parsed field in a place of its own: the maker's in a line under the ad, on the left, under the nick; the
+// condition's own in the page's payment cell, instead of its methods, with a button to get what's missing under it.
+// Keeps the filter set in the panel (filter.js). Anyone sees the fields the parse has missed, faintly: a click sets any
 // field; a parse of a non-admin the admin hasn't approved yet has dashed tags. Everyone also sees the condition's
 // id and text and reads the ad from the exchange again: an admin differs only in that their parse and fixes stand at
 // once.
@@ -17,22 +18,19 @@
   const STATUS = 'status';
   const MISSES = 20; // × 250 ms: how long a listing's rows are waited for
   // A field's place is its slot here, taken even with nothing in it, so it's the same in every ad.
-  // How the money goes, in the page's payment cell. Bybit's own methods say nothing in RUB: there they go (`bare`,
-  // bybit.css), elsewhere they stay beside ours.
+  // Left, in the line under the ad, under the nick and the columns up to the payment: the maker's, what's known of
+  // them whatever the ad (the backend's `MAKER`, and is_intermediary): who they are, the catch, what they ask.
+  const MAKER = [
+    ...['is_intermediary', 'intermed_forbid', 'abuser', 'mtl_like', 'contact'],
+    ...['lk', 'cred', 'slavic', 'ppo', 'atm_qr'],
+  ];
+  // Right, in the page's payment cell: the condition's own, how the money goes; the parse's status under it. Bybit's own
+  // methods say nothing in RUB: there they go (`bare`, bybit.css), elsewhere they stay beside ours.
+  const PAYMENT = ['banks', 'cash_cities', 'from_party', 'to_party', 'trans_type', 'scale', 'fix_amounts', 'slip'];
+  const PAYMENT_CELL = 3; // the columns before it are the maker's part of the line
   const BARE = (ad) => location.host === 'www.bybit.com' && ad.src?.cur === 'RUB';
-  const PAYMENT = ['banks', 'cash_cities', 'from_party', 'to_party', 'trans_type', 'scale', 'ppo', 'fix_amounts'];
-  const PAYMENT_CELL = 3;
   // The row's columns: Bybit's are a table's cells, HTX's the children of its `.info-wrapper`.
   const cells = (row) => (row.tagName === 'TR' ? row.children : row.querySelector('.info-wrapper')?.children);
-  // The line under the ad, by the page's columns: who's the maker, what's the catch, what's asked of the
-  // buyer. Under the payment, in the grid of the payment's.
-  const LINE = [
-    ['is_intermediary', 'intermed_forbid', 'contact'],
-    ['mtl_like', 'abuser'],
-    ['slip', 'lk', 'atm_qr'],
-    ['slavic', 'cred', STATUS],
-    [],
-  ];
   const saved = JSON.parse(localStorage.getItem(FILTER));
 
   let ads = []; // current listing in page order: [{id, nick, src, barred, known, tags, at, cond, pending, offs, upd, masked, txt, names, atm, busy, err}]
@@ -312,15 +310,15 @@
 
   function slot(ad, field) {
     const tag = ad.tags?.[field];
-    // No parse, no field to set: the fix would make one out of nothing.
-    const res = el('span', '', tag ?? (ad.at && ad.names?.[field]));
+    // No parse, no field to set: the fix would make one out of nothing. A name in place of a value is faint, also where
+    // it can't be set (the empty condition #0).
+    const res = el('span', tag ? '' : 'blank', tag ?? (ad.at && ad.names?.[field]));
     res.dataset.field = field;
     res.title = res.textContent;
     res.classList.toggle('pending', !!(tag && ad.pending));
     res.classList.toggle('off', !!(tag && ad.offs?.includes(field))); // false: «нет» видно и без текста
     if (ad.cond && res.textContent && !CALC.has(field)) {
       res.classList.add('fix');
-      res.classList.toggle('blank', !tag);
       res.onclick = () => fix(res, ad, field);
     }
     return res;
@@ -393,15 +391,21 @@
     return res;
   }
 
-  // The line is a sibling of the row, not its child: the page owns the row and re-renders it at will.
+  // The line is a sibling of the row, not its child: the page owns the row and re-renders it at will. Its left part,
+  // under the columns before the payment, is the maker's; the right one, under the payment, the parse's status.
   // The payment does go in its cell, and render() puts it back after each of those re-renders.
   function box(row, ad) {
     const isTr = row.tagName === 'TR';
     const res = el(isTr ? 'tr' : 'div', BOX);
-    for (const fields of LINE) {
-      const slots = res.appendChild(el(isTr ? 'td' : 'div')).appendChild(el('div'));
-      slots.append(...fields.map((field) => (field === STATUS ? status(ad) : slot(ad, field))));
-    }
+    const part = (span) => {
+      const cell = res.appendChild(el(isTr ? 'td' : 'div'));
+      if (isTr) cell.colSpan = Math.max(span, 1);
+      return cell;
+    };
+    part(PAYMENT_CELL)
+      .appendChild(el('div', 'maker'))
+      .append(...MAKER.map((field) => slot(ad, field)));
+    part(row.children.length - PAYMENT_CELL).append(status(ad));
     const payment = el('div', `${BOX} payment${BARE(ad) ? ' bare' : ''}`);
     payment.append(...PAYMENT.map((field) => slot(ad, field)));
     (cells(row)?.[PAYMENT_CELL] ?? res).append(payment);
