@@ -347,14 +347,17 @@ btn.addEventListener('click', async () => {
     } else if (host === 'www.okx.cab') {
       // OKX: сессия — кука `token`, JWT, который сайт шлёт обратно заголовком Authorization. Ею одной private-ручки
       // и открываются: ни подписи запроса (X-Client-Signature), ни отпечатка устройства они не требуют — без
-      // Authorization 403, с ним одним 200. Срок сессии бэкенд читает из самого JWT (`exp`).
-      const tok = await chrome.cookies.get({ url: tab.url, name: 'token' });
-      if (!tok) {
-        statusEl.textContent = '⚠ Cookie "token" not found — войдите в OKX';
+      // Authorization 403, с ним одним 200. Срок сессии бэкенд читает из самого JWT (`exp`). Ещё — кука `devId`
+      // (веб шлёт её заголовком `devid`): от неё бэкенд считает анти-бот `x-sec-token` (объявы, ордер, отпуск), а
+      // токен с чужим устройством OKX отвергает и отзывает сессию.
+      const [tok, dev] = await Promise.all(['token', 'devId'].map((name) => chrome.cookies.get({ url: tab.url, name })));
+      if (!tok || !dev) {
+        statusEl.textContent = `⚠ Cookie "${tok ? 'devId' : 'token'}" not found — войдите в OKX`;
         btn.disabled = false;
         return;
       }
       const authorization = decodeURIComponent(tok.value);
+      const devid = decodeURIComponent(dev.value);
       const get = async (path) => {
         const json = await (await fetch(`https://${host}${path}`, { headers: { authorization } })).json();
         if (!json['data']) throw new Error(`OKX ${path}: ${json['msg'] || json['error_message'] || 'code ' + json['code']} — войдите в аккаунт`);
@@ -366,7 +369,7 @@ btn.addEventListener('click', async () => {
       payload = {
         host: host,
         uid: parseInt(p['publicUserId'], 16),
-        auth: { headers: { authorization }, ...extra },
+        auth: { headers: { authorization, devid }, ...extra },
         profile: { rname: p['realName'], nick: p['nickName'], cc: p['countryId'] },
       };
     } else if (host === 'www.mexc.com') {
