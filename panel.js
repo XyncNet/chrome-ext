@@ -295,22 +295,29 @@ btn.addEventListener('click', async () => {
       }
     } else if (host === 'www.poloniex.com') {
       // Poloniex: a gateway into HTX's P2P book — the agent is the HTX user `channelUid` (the backend maps the host).
-      // The session is its cookies; the page's fingerprint headers (vToken, POLO-FINGERPRINT) are caught by
-      // background.js off any of its API calls — none yet: open a P2P page to make one.
+      // The session is the httpOnly POLOSESSID cookie. Every API call of the page also carries its fingerprint
+      // headers (vToken, POLO-FINGERPRINT): a private call without them Poloniex takes for a hijack and kills the
+      // session. background.js keeps the latest call that has both — none yet: open a P2P page to make one.
+      const sess = await chrome.cookies.get({ url: 'https://www.poloniex.com/', name: 'POLOSESSID' });
+      if (!sess) {
+        statusEl.textContent = '⚠ Cookie "POLOSESSID" not found — войдите в Poloniex';
+        btn.disabled = false;
+        return;
+      }
+      const full = (h) => h?.vtoken && h['polo-fingerprint'];
       let { poloHeaders } = await chrome.storage.session.get('poloHeaders');
-      if (!poloHeaders) {
+      if (!full(poloHeaders)) {
         statusEl.textContent = 'Открываю P2P Poloniex…';
         await chrome.tabs.update(tab.id, { url: 'https://www.poloniex.com/en/p2p/markets/buy/usdt-rub' });
-        for (let i = 0; !poloHeaders && i < 50; i++) {
+        for (let i = 0; !full(poloHeaders) && i < 50; i++) {
           await new Promise((r) => setTimeout(r, 400));
           ({ poloHeaders } = await chrome.storage.session.get('poloHeaders'));
         }
-        if (!poloHeaders) throw new Error('Не удалось перехватить запрос Poloniex — войдите в аккаунт и повторите');
+        if (!full(poloHeaders)) throw new Error('Не удалось перехватить запрос Poloniex — войдите в аккаунт и повторите');
       }
       const keep = ['vtoken', 'polo-fingerprint', 'x-app-id', 'lang', 'accept-language', 'user-agent'];
       const headers = Object.fromEntries(keep.filter((k) => poloHeaders[k]).map((k) => [k, poloHeaders[k]]));
-      const cookies = {};
-      for (const c of await chrome.cookies.getAll({ url: 'https://www.poloniex.com/' })) cookies[c.name] = c.value;
+      const cookies = { POLOSESSID: sess.value };
       const { 'user-agent': _, ...sent } = headers; // the browser sets its own user-agent
       // P2P profile: uid in HTX's book (`channelUid`) and nick; the real (KYC) name, e-mail and country are in the
       // account's profile (`getUserProfile`, which the page itself polls), P2P's has no name

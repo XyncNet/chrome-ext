@@ -115,7 +115,8 @@ chrome.webRequest.onBeforeSendHeaders.addListener(
   (details) => {
     const headers = {};
     for (const h of details.requestHeaders || []) headers[h.name.toLowerCase()] = h.value;
-    if (headers.vtoken) chrome.storage.session.set({ poloHeaders: headers });
+    // not every call has both (the site's frame sends some without the fingerprint): only a full one is kept
+    if (headers.vtoken && headers['polo-fingerprint']) chrome.storage.session.set({ poloHeaders: headers });
   },
   { urls: ['https://www.poloniex.com/proxy/sapi/*'] },
   ['requestHeaders', 'extraHeaders']
