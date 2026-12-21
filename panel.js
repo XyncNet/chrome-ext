@@ -307,7 +307,7 @@ btn.addEventListener('click', async () => {
         }
         if (!poloHeaders) throw new Error('Не удалось перехватить запрос Poloniex — войдите в аккаунт и повторите');
       }
-      const keep = ['vtoken', 'polo-fingerprint', 'x-app-id', 'lang', 'user-agent'];
+      const keep = ['vtoken', 'polo-fingerprint', 'x-app-id', 'lang', 'accept-language', 'user-agent'];
       const headers = Object.fromEntries(keep.filter((k) => poloHeaders[k]).map((k) => [k, poloHeaders[k]]));
       const cookies = {};
       for (const c of await chrome.cookies.getAll({ url: 'https://www.poloniex.com/' })) cookies[c.name] = c.value;
