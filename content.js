@@ -1,4 +1,4 @@
-// On the P2P pages of Bybit (USDT/RUB) and HTX (USDT/RUB, USDT/THB): shows what Xync knows of an ad's condition,
+// On the P2P pages of Bybit (USDT/RUB), HTX and Poloniex (USDT/RUB, USDT/THB): shows what Xync knows of an ad's condition,
 // each parsed field in a place of its own: the maker's in a line under the ad, on the left, under the nick; the
 // condition's own in the page's payment cell, instead of its methods, with a button to get what's missing under it.
 // Keeps the filter set in the panel (filter.js). Anyone sees the fields the parse has missed, faintly: a click sets any
@@ -29,7 +29,7 @@
   const PAYMENT = ['banks', 'cash_cities', 'from_party', 'to_party', 'trans_type', 'scale', 'fix_amounts', 'slip'];
   const PAYMENT_CELL = 3; // the columns before it are the maker's part of the line
   const BARE = (ad) => location.host === 'www.bybit.com' && ad.src?.cur === 'RUB';
-  // The row's columns: Bybit's are a table's cells, HTX's the children of its `.info-wrapper`.
+  // The row's columns: Bybit's and Poloniex's are a table's cells, HTX's the children of its `.info-wrapper`.
   const cells = (row) => (row.tagName === 'TR' ? row.children : row.querySelector('.info-wrapper')?.children);
   const saved = JSON.parse(localStorage.getItem(FILTER));
 

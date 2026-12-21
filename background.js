@@ -1,6 +1,6 @@
 // The Xync API's host is `ENV.API` (env.js): content.js and the panel reach it via this worker's `api()`.
 importScripts('env.js');
-const ALLOWED_HOSTS = ['www.bybit.com', 'www.htx.com', 'www.mexc.com'];
+const ALLOWED_HOSTS = ['www.bybit.com', 'www.htx.com', 'www.poloniex.com', 'www.mexc.com'];
 
 // --- Прокси агента для захвата сессии биржи ---
 // Akamai Bot Manager привязывает куку _abck к IP, на котором она снята. api-клиент ходит на биржу
@@ -106,6 +106,18 @@ chrome.webRequest.onBeforeSendHeaders.addListener(
     chrome.storage.session.set({ htxMethod: details.method, htxHeaders: headers });
   },
   { urls: [HTX_USERINFO + '*'] },
+  ['requestHeaders', 'extraHeaders']
+);
+
+// Poloniex (a gateway into HTX's P2P book) authenticates by its cookies, but tags every API call with the page's
+// device fingerprint headers (vToken, POLO-FINGERPRINT) that its JS computes: we keep the latest ones for the panel.
+chrome.webRequest.onBeforeSendHeaders.addListener(
+  (details) => {
+    const headers = {};
+    for (const h of details.requestHeaders || []) headers[h.name.toLowerCase()] = h.value;
+    if (headers.vtoken) chrome.storage.session.set({ poloHeaders: headers });
+  },
+  { urls: ['https://www.poloniex.com/proxy/sapi/*'] },
   ['requestHeaders', 'extraHeaders']
 );
 

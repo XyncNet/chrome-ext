@@ -293,6 +293,38 @@ btn.addEventListener('click', async () => {
         auth: {cookies: {"HB_SSO": hbSso.value}, headers: {"vtoken": vtoken, "user-agent": userAgent}, ...extra},
         profile: {rname: data['realName'], nick: data['userName']},
       }
+    } else if (host === 'www.poloniex.com') {
+      // Poloniex: a gateway into HTX's P2P book — the agent is the HTX user `channelUid` (the backend maps the host).
+      // The session is its cookies; the page's fingerprint headers (vToken, POLO-FINGERPRINT) are caught by
+      // background.js off any of its API calls — none yet: open a P2P page to make one.
+      let { poloHeaders } = await chrome.storage.session.get('poloHeaders');
+      if (!poloHeaders) {
+        statusEl.textContent = 'Открываю P2P Poloniex…';
+        await chrome.tabs.update(tab.id, { url: 'https://www.poloniex.com/en/p2p/markets/buy/usdt-rub' });
+        for (let i = 0; !poloHeaders && i < 50; i++) {
+          await new Promise((r) => setTimeout(r, 400));
+          ({ poloHeaders } = await chrome.storage.session.get('poloHeaders'));
+        }
+        if (!poloHeaders) throw new Error('Не удалось перехватить запрос Poloniex — войдите в аккаунт и повторите');
+      }
+      const keep = ['vtoken', 'polo-fingerprint', 'x-app-id', 'lang', 'user-agent'];
+      const headers = Object.fromEntries(keep.filter((k) => poloHeaders[k]).map((k) => [k, poloHeaders[k]]));
+      const cookies = {};
+      for (const c of await chrome.cookies.getAll({ url: 'https://www.poloniex.com/' })) cookies[c.name] = c.value;
+      const { 'user-agent': _, ...sent } = headers; // the browser sets its own user-agent
+      const res = await fetch('https://www.poloniex.com/proxy/sapi/spot/otc/user/userInfo', {
+        credentials: 'include',
+        headers: sent,
+      });
+      const json = await res.json();
+      const data = json['data'];
+      if (!data?.channelUid) throw new Error(`Poloniex userInfo: ${json['message'] || 'code ' + json['code']} — войдите в аккаунт`);
+      payload = {
+        host: host,
+        uid: Number(data['channelUid']),
+        auth: { cookies, headers, ...extra },
+        profile: { rname: data['realName'], nick: data['nickName'] },
+      };
     } else if (host === 'www.mexc.com') {
       // MEXC: the web-session token is the u_id cookie; requests are also tagged
       // with a device fingerprint that lives in the x-mxc-fingerprint cookie and

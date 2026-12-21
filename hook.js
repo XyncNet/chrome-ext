@@ -48,6 +48,28 @@
         src: { maker: `${a.uid}`, coin: `${a.coinId}`, cur: `${a.currency}`, sell: !!a.tradeType },
       }),
     },
+    // A gateway into HTX's book: the same ads, makers and ids (the backend maps the host), its own API and page.
+    'www.poloniex.com': {
+      ads: /\/otc\/advertisement\/public\/list\?/,
+      page: /^\/[^/]+\/p2p\/markets\/(buy|sell)\/usdt-(rub|thb)\b/i,
+      size: 10, // the page is 10 whatever is asked
+      items: (d) => (Array.isArray(d?.data?.list) ? d.data.list : undefined),
+      count: (d) => d.data.count,
+      with: (d, items, count) => ({ ...d, data: { ...d.data, list: items, count } }),
+      pos: (call, d) => ({ page: +new URL(call.url, location.origin).searchParams.get('page') || 1, size: d.data.pageSize }),
+      at: (call, page) => {
+        const url = new URL(call.url, location.origin);
+        url.searchParams.set('page', page);
+        return { ...call, url: url.href };
+      },
+      // `tradeType` 2: the maker sells; `takerLimit` as HTX's
+      ad: (a) => ({
+        nick: a.userName,
+        fast: false,
+        barred: !!(a.takerLimit & 8),
+        src: { maker: `${a.uid}`, coin: `${a.cryptoAssetId}`, cur: `${a.quoteAssetId}`, sell: a.tradeType === 2 },
+      }),
+    },
   };
   const ex = EXES[location.host];
   if (!ex) return;

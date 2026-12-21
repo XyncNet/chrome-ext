@@ -1,0 +1,6 @@
+/* Poloniex's P2P listing (a gateway into HTX's book): an Element `el-table`, a row a `tr` as on Bybit; the payment, the
+   4th column, holds our fields of it too, so it gets the room. The --xync-* look is content.css's default. */
+table:has(.xync-tags) :is(th, td):nth-child(1) { width: 21% !important; }
+table:has(.xync-tags) :is(th, td):nth-child(2) { width: 12% !important; }
+table:has(.xync-tags) :is(th, td):nth-child(3) { width: 17% !important; }
+table:has(.xync-tags) :is(th, td):nth-child(4) { width: 36% !important; }
