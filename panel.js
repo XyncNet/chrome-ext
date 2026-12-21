@@ -334,6 +334,31 @@ btn.addEventListener('click', async () => {
         auth: { cookies, headers, ...extra },
         profile: { rname: kycInfo?.name, nick: p2p['nickName'], email: accountInfo?.email, cc: kycInfo?.country },
       };
+    } else if (host === 'www.okx.cab') {
+      // OKX: сессия — кука `token`, JWT, который сайт шлёт обратно заголовком Authorization. Ею одной private-ручки
+      // и открываются: ни подписи запроса (X-Client-Signature), ни отпечатка устройства они не требуют — без
+      // Authorization 403, с ним одним 200. Срок сессии бэкенд читает из самого JWT (`exp`).
+      const tok = await chrome.cookies.get({ url: tab.url, name: 'token' });
+      if (!tok) {
+        statusEl.textContent = '⚠ Cookie "token" not found — войдите в OKX';
+        btn.disabled = false;
+        return;
+      }
+      const authorization = decodeURIComponent(tok.value);
+      const get = async (path) => {
+        const json = await (await fetch(`https://${host}${path}`, { headers: { authorization } })).json();
+        if (!json['data']) throw new Error(`OKX ${path}: ${json['msg'] || json['error_message'] || 'code ' + json['code']} — войдите в аккаунт`);
+        return json['data'];
+      };
+      // Профиль P2P: имя по KYC, ник, страна и `publicUserId` — id мейкера в стакане OKX. Он hex-строкой, а
+      // actor.exid числовой — переводим (как маску мейкера Bybit), на бэкенде так же разбирается листинг.
+      const p = await get('/v3/c2c/merchant/liteProfile');
+      payload = {
+        host: host,
+        uid: parseInt(p['publicUserId'], 16),
+        auth: { headers: { authorization }, ...extra },
+        profile: { rname: p['realName'], nick: p['nickName'], cc: p['countryId'] },
+      };
     } else if (host === 'www.mexc.com') {
       // MEXC: the web-session token is the u_id cookie; requests are also tagged
       // with a device fingerprint that lives in the x-mxc-fingerprint cookie and

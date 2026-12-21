@@ -1,6 +1,6 @@
 // The Xync API's host is `ENV.API` (env.js): content.js and the panel reach it via this worker's `api()`.
 importScripts('env.js');
-const ALLOWED_HOSTS = ['www.bybit.com', 'www.htx.com', 'www.poloniex.com', 'www.mexc.com'];
+const ALLOWED_HOSTS = ['www.bybit.com', 'www.htx.com', 'www.poloniex.com', 'www.mexc.com', 'www.okx.cab'];
 
 // --- Прокси агента для захвата сессии биржи ---
 // Akamai Bot Manager привязывает куку _abck к IP, на котором она снята. api-клиент ходит на биржу
