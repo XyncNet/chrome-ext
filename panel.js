@@ -312,18 +312,20 @@ btn.addEventListener('click', async () => {
       const cookies = {};
       for (const c of await chrome.cookies.getAll({ url: 'https://www.poloniex.com/' })) cookies[c.name] = c.value;
       const { 'user-agent': _, ...sent } = headers; // the browser sets its own user-agent
-      const res = await fetch('https://www.poloniex.com/proxy/sapi/spot/otc/user/userInfo', {
-        credentials: 'include',
-        headers: sent,
-      });
-      const json = await res.json();
-      const data = json['data'];
-      if (!data?.channelUid) throw new Error(`Poloniex userInfo: ${json['message'] || 'code ' + json['code']} — войдите в аккаунт`);
+      // P2P profile: uid in HTX's book (`channelUid`) and nick; the real (KYC) name, e-mail and country are in the
+      // account's profile (`getUserProfile`, which the page itself polls), P2P's has no name
+      const get = async (path) => {
+        const json = await (await fetch(`https://www.poloniex.com/proxy/sapi/${path}`, { credentials: 'include', headers: sent })).json();
+        if (!json['data']) throw new Error(`Poloniex ${path}: ${json['message'] || 'code ' + json['code']} — войдите в аккаунт`);
+        return json['data'];
+      };
+      const p2p = await get('spot/otc/user/userInfo');
+      const { kycInfo, accountInfo } = await get('uc/customer/private/v2/getUserProfile');
       payload = {
         host: host,
-        uid: Number(data['channelUid']),
+        uid: Number(p2p['channelUid']),
         auth: { cookies, headers, ...extra },
-        profile: { rname: data['realName'], nick: data['nickName'] },
+        profile: { rname: kycInfo?.name, nick: p2p['nickName'], email: accountInfo?.email, cc: kycInfo?.country },
       };
     } else if (host === 'www.mexc.com') {
       // MEXC: the web-session token is the u_id cookie; requests are also tagged
