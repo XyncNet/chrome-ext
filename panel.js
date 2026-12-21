@@ -53,7 +53,17 @@ function renderAuthInputs(need) {
     inp.type = f === 'key' ? 'text' : 'password';
     inp.placeholder = AUTH_LABELS[f] || f;
     if (typed[f]) inp.value = typed[f];
-    authBox.appendChild(inp);
+    if (inp.type !== 'password') { authBox.appendChild(inp); continue; }
+    const eye = document.createElement('button');
+    eye.type = 'button';
+    eye.className = 'eye';
+    eye.textContent = '👁';
+    eye.title = 'Показать / скрыть';
+    eye.onclick = () => { inp.type = inp.type === 'password' ? 'text' : 'password'; };
+    const wrap = document.createElement('div');
+    wrap.className = 'pw';
+    wrap.append(inp, eye);
+    authBox.appendChild(wrap);
   }
 }
 

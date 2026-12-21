@@ -10,6 +10,10 @@
     #auth { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
     #auth:empty { margin-top: 0; }
     #auth input { padding: 8px; font-size: 13px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box; }
+    #auth .pw { position: relative; display: flex; }
+    #auth .pw input { flex: 1; padding-right: 34px; }
+    #auth .eye { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: auto; margin: 0; padding: 4px 8px; background: none; color: inherit; font-size: 14px; }
+    #auth .eye:hover { background: none; opacity: .7; }
     #status { margin-top: 12px; font-size: 13px; color: #555; }
     #ga:not([hidden]) { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
     #ga-msg { font-size: 13px; color: #555; }
