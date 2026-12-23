@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Объявления — Xync</title>
+  <link rel="stylesheet" href="ads.css">
+</head>
+<body>
+  <header>
+    <img src="ico/icon48.png" width="30" height="30" alt="Xync">
+    <h1>Объявления</h1>
+    <span id="status" role="status">Подключение…</span>
+    <button id="retry" hidden>Повторить</button>
+    <button id="close" title="Закрыть окно" aria-label="Закрыть окно">×</button>
+  </header>
+  <main>
+    <section>
+      <div class="toolbar">
+        <select id="pair" aria-label="Торговая пара" disabled><option value="">Загрузка…</option></select>
+        <h2>Курсы объявлений</h2>
+        <span class="muted">Последние 30 изменений на линию</span>
+      </div>
+      <div id="chart">
+        <svg id="axes" aria-hidden="true"></svg>
+        <svg id="plot" preserveAspectRatio="none" role="img" aria-label="Курсы по времени изменения"></svg>
+        <div id="tip" hidden></div>
+        <div id="empty">Загрузка курсов…</div>
+      </div>
+    </section>
+    <section id="quotes" hidden>
+      <table>
+        <thead><tr>
+          <th>Биржа</th>
+          <th class="sell">Продажа</th>
+          <th class="buy">Покупка</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+  </main>
+  <script src="env.js"></script>
+  <script src="ads.js"></script>
+</body>
+</html>

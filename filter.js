@@ -139,6 +139,17 @@
   $('login').onclick = login;
   // The deals of our agents with their chats: a window of its own (background.js), the panel is too narrow for a chat.
   $('deals').onclick = () => chrome.runtime.sendMessage({ deals: '' });
+  $('ads').onclick = async () => {
+    $('ads').disabled = true;
+    $('ads-error').textContent = '';
+    try {
+      await chrome.windows.create({ url: 'ads.html', type: 'popup', state: 'fullscreen' });
+    } catch (e) {
+      $('ads-error').textContent = `Chrome: ${e.message}`;
+    } finally {
+      $('ads').disabled = false;
+    }
+  };
   $('apply').onclick = () => send(draft);
   $('reset').onclick = () => send({ only: {}, skip: {} });
 
