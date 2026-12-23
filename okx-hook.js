@@ -50,36 +50,4 @@
     return res;
   };
 
-  // Проброс исходящих/входящих кадров IM-WebSocket в DOM/localStorage: по ним снимаем протокол чата ордера.
-  const WS = window.WebSocket;
-  if (WS) {
-    const frames = [];
-    const log = (o) => {
-      frames.push(o);
-      if (frames.length > 200) frames.shift();
-      try {
-        const raw = JSON.stringify(frames);
-        if (document.documentElement) document.documentElement.dataset.xyncOkxWs = raw;
-        localStorage.setItem('xyncOkxWs', raw);
-      } catch {}
-    };
-    const Wrapped = function (url, protocols) {
-      const ws = protocols === undefined ? new WS(url) : new WS(url, protocols);
-      const u = String(url);
-      log({ d: 'new', u, t: Date.now() });
-      ws.addEventListener('message', (ev) => log({ d: 'in', u, t: Date.now(), m: String(ev.data).slice(0, 8000) }));
-      const send = ws.send.bind(ws);
-      ws.send = (data) => {
-        log({ d: 'out', u, t: Date.now(), m: String(data).slice(0, 8000) });
-        return send(data);
-      };
-      return ws;
-    };
-    Wrapped.prototype = WS.prototype;
-    Wrapped.CONNECTING = WS.CONNECTING;
-    Wrapped.OPEN = WS.OPEN;
-    Wrapped.CLOSING = WS.CLOSING;
-    Wrapped.CLOSED = WS.CLOSED;
-    window.WebSocket = Wrapped;
-  }
 })();

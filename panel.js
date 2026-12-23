@@ -32,6 +32,11 @@ async function ensureHtxCapture(tab) {
 const statusEl = document.getElementById('status');
 const authBox = document.getElementById('auth');
 const btn = document.getElementById('send');
+const AKAMAI_COOKIES = ['_abck', 'bm_sz', 'ak_bmsc', 'bm_sv', 'bm_mi'];
+
+const fail = (txt) => {
+  statusEl.textContent = `⚠ ${txt}`;
+};
 
 // values the admin typed into the rendered auth inputs (non-empty only)
 function collectAuth() {
@@ -182,11 +187,7 @@ btn.addEventListener('click', async () => {
         const c = await chrome.cookies.get({ url: tab.url, name });
         if (c) cookies[name] = c.value;
       }
-      if (!cookies['secure-token']) {
-        statusEl.textContent = '⚠ Cookie "secure-token" not found';
-        btn.disabled = false;
-        return;
-      }
+      if (!cookies['secure-token']) return fail('Cookie "secure-token" not found');
       // personal/info идёт через прокси агента (PAC скоупит только bybit.com). Если прокси МЁРТВ (сменили/
       // сдох) и залип — этот запрос падает «Failed to fetch», а переармить на живой неоткуда (это ниже).
       // Поэтому при падении сбрасываем залипший прокси и повторяем напрямую: uid получим, а /agent-proxy
@@ -216,11 +217,10 @@ btn.addEventListener('click', async () => {
         // а обычный F5 ещё валидную _abck НЕ пересминчивает (оставляет домашнюю) → захват остаётся с домашним
         // IP, и send/code из api (через прокси агента) ловит 403. Удаляем их — тогда перезагрузка (уже через
         // прокси) заставит сенсор выдать свежие на IP прокси, совпадающем с тем, с которого шлёт api-клиент.
-        for (const name of ['_abck', 'bm_sz', 'ak_bmsc', 'bm_sv', 'bm_mi']) {
+        for (const name of AKAMAI_COOKIES) {
           await chrome.cookies.remove({ url: tab.url, name });
         }
         statusEl.textContent = `Прокси ${cfg.host}:${cfg.port} включён для Bybit. Обнови страницу (F5) и нажми ещё раз.`;
-        btn.disabled = false;
         return;
       }
       if (!cfg && armed) await chrome.runtime.sendMessage({ clearProxy: true });
@@ -234,7 +234,7 @@ btn.addEventListener('click', async () => {
         await new Promise((r) => setTimeout(r, 500));
         akamaiOk = await abckOk();
       }
-      for (const name of ['_abck', 'bm_sz', 'ak_bmsc', 'bm_sv', 'bm_mi']) {
+      for (const name of AKAMAI_COOKIES) {
         const c = await chrome.cookies.get({ url: tab.url, name });
         if (c) cookies[name] = c.value;
         else delete cookies[name];
@@ -271,11 +271,7 @@ btn.addEventListener('click', async () => {
       // page's own user/info request, captured by background.js — and if nothing
       // was captured yet we navigate the tab to an OTC page to trigger it.
       const hbSso = await chrome.cookies.get({ url: tab.url, name: 'HB_SSO' });
-      if (!hbSso) {
-        statusEl.textContent = '⚠ Cookie "HB_SSO" not found';
-        btn.disabled = false;
-        return;
-      }
+      if (!hbSso) return fail('Cookie "HB_SSO" not found');
       // replay the page's signed user/info request, navigating to an OTC page
       // ourselves to trigger a fresh capture if we don't have one yet
       const { htxMethod, htxHeaders, htxBody } = await ensureHtxCapture(tab);
@@ -309,11 +305,7 @@ btn.addEventListener('click', async () => {
       // headers (vToken, POLO-FINGERPRINT): a private call without them Poloniex takes for a hijack and kills the
       // session. background.js keeps the latest call that has both — none yet: open a P2P page to make one.
       const sess = await chrome.cookies.get({ url: 'https://www.poloniex.com/', name: 'POLOSESSID' });
-      if (!sess) {
-        statusEl.textContent = '⚠ Cookie "POLOSESSID" not found — войдите в Poloniex';
-        btn.disabled = false;
-        return;
-      }
+      if (!sess) return fail('Cookie "POLOSESSID" not found — войдите в Poloniex');
       const full = (h) => h?.vtoken && h['polo-fingerprint'];
       let { poloHeaders } = await chrome.storage.session.get('poloHeaders');
       if (!full(poloHeaders)) {
@@ -351,11 +343,7 @@ btn.addEventListener('click', async () => {
       // (веб шлёт её заголовком `devid`): от неё бэкенд считает анти-бот `x-sec-token` (объявы, ордер, отпуск), а
       // токен с чужим устройством OKX отвергает и отзывает сессию.
       const [tok, dev] = await Promise.all(['token', 'devId'].map((name) => chrome.cookies.get({ url: tab.url, name })));
-      if (!tok || !dev) {
-        statusEl.textContent = `⚠ Cookie "${tok ? 'devId' : 'token'}" not found — войдите в OKX`;
-        btn.disabled = false;
-        return;
-      }
+      if (!tok || !dev) return fail(`Cookie "${tok ? 'devId' : 'token'}" not found — войдите в OKX`);
       const authorization = decodeURIComponent(tok.value);
       const devid = decodeURIComponent(dev.value);
       // Ключ устройства (ECDSA P-256): страница держит его в localStorage.ok_ont зашифрованным, а при загрузке
@@ -393,11 +381,7 @@ btn.addEventListener('click', async () => {
       // is replayed back as the device-id header. We read both from cookies, then
       // hit two endpoints: P2P user (realName + nickName) and user_info (numeric uid).
       const uId = await chrome.cookies.get({ url: tab.url, name: 'u_id' });
-      if (!uId) {
-        statusEl.textContent = '⚠ Cookie "u_id" not found';
-        btn.disabled = false;
-        return;
-      }
+      if (!uId) return fail('Cookie "u_id" not found');
       const fp = await chrome.cookies.get({ url: tab.url, name: 'x-mxc-fingerprint' });
       // chash is not exposed on profile reads (nor in cookies). If MEXC ever sets it
       // as a cookie we forward it; otherwise it stays out until we know its carrier.
