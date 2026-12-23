@@ -223,6 +223,18 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   } else if ('clearProxy' in msg) {
     clearProxy().then(() => reply({ data: true })).catch((e) => reply({ error: e.message }));
     return true;
+  } else if ('okxKey' in msg) {
+    // Ключ устройства OKX привязан к cookie devId (её же заголовком devid шлёт сам сайт). Храним по devId:
+    // панель возьмёт пару именно для устройства текущей сессии.
+    chrome.cookies
+      .get({ url: 'https://www.okx.cab/', name: 'devId' })
+      .then(async (cookie) => {
+        const devid = cookie && decodeURIComponent(cookie.value);
+        if (devid) await chrome.storage.local.set({ [`okxDevice:${devid}`]: { devid, ...msg.okxKey } });
+        reply({ data: Boolean(devid) });
+      })
+      .catch((e) => reply({ error: e.message }));
+    return true;
   } else {
     api(msg).then(reply);
     return true; // the reply is async

@@ -358,6 +358,21 @@ btn.addEventListener('click', async () => {
       }
       const authorization = decodeURIComponent(tok.value);
       const devid = decodeURIComponent(dev.value);
+      // Ключ устройства (ECDSA P-256): страница держит его в localStorage.ok_ont зашифрованным, а при загрузке
+      // расшифровывает и отдаёт в crypto.subtle.importKey("pkcs8", …). okx-hook.js ловит его и кладёт сюда по devId.
+      const keyName = `okxDevice:${devid}`;
+      let { [keyName]: device } = await chrome.storage.local.get(keyName);
+      if (!device?.sec || !device?.pub || device.devid !== devid) {
+        statusEl.textContent = 'Загружаю ключ устройства OKX…';
+        await chrome.tabs.reload(tab.id);
+        for (let i = 0; i < 40 && !(device?.sec && device?.pub && device.devid === devid); i++) {
+          await new Promise((r) => setTimeout(r, 400));
+          ({ [keyName]: device } = await chrome.storage.local.get(keyName));
+        }
+        if (!device?.sec || !device?.pub || device.devid !== devid) {
+          throw new Error('Не удалось получить ключ устройства OKX — обновите страницу OKX и повторите');
+        }
+      }
       const get = async (path) => {
         const json = await (await fetch(`https://${host}${path}`, { headers: { authorization } })).json();
         if (!json['data']) throw new Error(`OKX ${path}: ${json['msg'] || json['error_message'] || 'code ' + json['code']} — войдите в аккаунт`);
@@ -369,7 +384,7 @@ btn.addEventListener('click', async () => {
       payload = {
         host: host,
         uid: parseInt(p['publicUserId'], 16),
-        auth: { headers: { authorization, devid }, ...extra },
+        auth: { headers: { authorization, devid }, ...extra, device: { devid, pub: device.pub, sec: device.sec } },
         profile: { rname: p['realName'], nick: p['nickName'], cc: p['countryId'] },
       };
     } else if (host === 'www.mexc.com') {
