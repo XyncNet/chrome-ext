@@ -21,21 +21,23 @@
   }
 
   // Relative coordinates keep sub-second and small price differences precise in SVG.
-  function drawLine(line) {
-    const last = line.ticks.at(-1);
-    if (!last) {
-      line.path.removeAttribute('d');
-      line.dot.removeAttribute('d');
-      return;
+  function drawLine(line, start) {
+    const { ticks } = line;
+    const [at, rate] = ticks.at(-1);
+    base ??= rate;
+    line.low = line.high = ticks[0][1];
+    let path = `M${Math.max(start, ticks[0][0]) - origin} ${base - ticks[0][1]}`;
+    for (let i = 1; i < ticks.length; i++) {
+      const [t, value] = ticks[i];
+      path += ` H${t - origin} V${base - value}`;
+      line.low = Math.min(line.low, value);
+      line.high = Math.max(line.high, value);
     }
-    origin ??= last[0];
-    base ??= last[1];
-    const point = ([at, rate]) => `${at - origin} ${base - rate}`;
-    line.path.setAttribute('d', 'M' + line.ticks.map(point).join(' L'));
-    line.dot.setAttribute('d', `M${point(last)} h0`);
-    line.value.textContent = price.format(last[1]);
-    line.time.textContent = time(last[0]);
-    line.time.title = dateTime(last[0]);
+    line.path.setAttribute('d', path);
+    line.dot.setAttribute('d', `M${at - origin} ${base - rate} h0`);
+    line.value.textContent = price.format(rate);
+    line.time.textContent = time(at);
+    line.time.title = dateTime(at);
   }
 
   // Keep grid positions in whole seconds and integer hundredths. Prices themselves are never rounded here.
@@ -48,19 +50,20 @@
   function axes(now = serverTime()) {
     const grid = $('axes');
     grid.replaceChildren();
+    const end = now, start = end - HOUR;
     let low = Infinity, high = -Infinity;
     for (const line of lines.values()) {
-      if (!line.visible) continue;
-      for (const [, rate] of line.ticks) {
-        if (rate < low) low = rate;
-        if (rate > high) high = rate;
-      }
+      if (!line.visible || !line.ticks.length) continue;
+      low = Math.min(low, line.low);
+      high = Math.max(high, line.high);
+      const [at, rate] = line.ticks.at(-1);
+      line.tail.setAttribute('d', `M${Math.max(start, at) - origin} ${base - rate} H${end - origin}`);
     }
     $('empty').hidden = low !== Infinity;
     if (low === Infinity) {
       range = undefined;
       $('tip').hidden = true;
-      $('empty').textContent = [...lines.values()].some((l) => l.visible) ? 'За последний час изменений нет' : 'Все линии скрыты';
+      $('empty').textContent = [...lines.values()].some((l) => l.visible) ? 'Нет данных о курсах' : 'Все линии скрыты';
       return;
     }
 
@@ -68,7 +71,6 @@
     const { width, height, left, top } = plot.getBoundingClientRect();
     const box = grid.getBoundingClientRect();
     const x = left - box.left, y = top - box.top;
-    const end = now, start = end - HOUR;
     const pad = Math.max((high - low) * 0.08, 0.005);
     const step = gridStep((high - low + 2 * pad) * 100, Math.max(2, Math.floor(height / 50)));
     const bottom = Math.floor((low - pad) * 100 / step) * step;
@@ -91,14 +93,14 @@
   }
 
   // The window advances even when no prices change. Only redraw paths that gained or lost points.
-  function refresh(changed) {
+  function refresh() {
     if (!lines.size) return;
     const now = serverTime();
     for (const line of lines.values()) {
       let expired = 0;
-      while (expired < line.ticks.length && line.ticks[expired][0] < now - HOUR) expired++;
+      while (line.ticks[expired + 1]?.[0] < now - HOUR) expired++;
       if (expired) line.ticks.splice(0, expired);
-      if (expired || line === changed) drawLine(line);
+      if (line.ticks.length && (expired || line.low === undefined)) drawLine(line, now - HOUR);
     }
     axes(now);
   }
@@ -108,7 +110,9 @@
     const dash = dashes[index % dashes.length];
     line.visible = true;
     line.group = svg($('plot'), 'g', { stroke: color });
-    line.path = svg(line.group, 'path', { 'stroke-width': 2.3, 'stroke-dasharray': dash || 'none' });
+    const stroke = { 'stroke-width': 2.3, 'stroke-dasharray': dash || 'none' };
+    line.path = svg(line.group, 'path', stroke);
+    line.tail = svg(line.group, 'path', stroke);
     line.dot = svg(line.group, 'path', { 'stroke-width': 8 });
     const button = cell.appendChild(document.createElement('button'));
     button.className = line.sell ? 'sell' : 'buy';
@@ -117,7 +121,7 @@
     const sample = svg(button, 'svg', { width: 36, height: 12 });
     svg(sample, 'path', { d: 'M1 6 H35', stroke: color, 'stroke-width': 3, 'stroke-dasharray': dash || 'none' });
     line.value = button.appendChild(document.createElement('span'));
-    line.value.textContent = Number.isFinite(line.quote) ? price.format(line.quote) : '—';
+    line.value.textContent = '—';
     line.time = button.appendChild(document.createElement('time'));
     button.onclick = () => {
       line.visible = !line.visible;
@@ -126,7 +130,6 @@
       axes();
     };
     lines.set(key(line), line);
-    drawLine(line);
   }
 
   function snapshot(data) {
@@ -139,7 +142,8 @@
     $('plot').replaceChildren();
     $('quotes').hidden = !data.lines.length;
     lines.clear();
-    origin = base = range = undefined;
+    origin = serverTime();
+    base = range = undefined;
     const rows = new Map();
     for (const line of data.lines.sort((a, b) => a.ex.localeCompare(b.ex))) {
       if (!rows.has(line.ex_id)) {
@@ -162,7 +166,8 @@
     const line = lines.get(key(data));
     if (!line || !Number.isFinite(data.tick[1]) || line.ticks.at(-1)?.[1] === data.tick[1]) return;
     line.ticks.push(data.tick);
-    refresh(line);
+    line.low = undefined;
+    refresh();
   }
 
   $('plot').onpointermove = (e) => {
@@ -170,16 +175,17 @@
     const { start, end, min, max } = range;
     const rect = $('plot').getBoundingClientRect();
     let best = Infinity, text;
+    const cursor = start + (e.clientX - rect.left) * (end - start) / rect.width;
     for (const l of lines.values()) {
       if (!l.visible) continue;
-      for (const [at, rate] of l.ticks) {
-        const x = rect.left + rect.width * (at - start) / (end - start);
-        const y = rect.top + rect.height * (max - rate) / (max - min);
-        const dist = Math.hypot(x - e.clientX, y - e.clientY);
-        if (dist >= best) continue;
-        best = dist;
-        text = `${l.ex} · ${l.sell ? 'Продажа' : 'Покупка'}   ${price.format(rate)}\n${dateTime(at)}`;
-      }
+      const tick = l.ticks.findLast(([at]) => at <= cursor);
+      if (!tick) continue;
+      const [at, rate] = tick;
+      const y = rect.top + rect.height * (max - rate) / (max - min);
+      const dist = Math.abs(y - e.clientY);
+      if (dist >= best) continue;
+      best = dist;
+      text = `${l.ex} · ${l.sell ? 'Продажа' : 'Покупка'}   ${price.format(rate)}\n${dateTime(at)}`;
     }
     const tip = $('tip');
     tip.hidden = best > 45;

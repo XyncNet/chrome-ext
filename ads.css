@@ -22,7 +22,7 @@ select:disabled { cursor: wait; opacity: .6; }
 #chart { position: relative; height: clamp(300px, 49vh, 850px); margin: 12px 22px; }
 svg { position: absolute; }
 #axes { width: 100%; height: 100%; font-size: 12px; fill: #62748c; }
-#plot { inset: 14px 30px 34px 92px; width: calc(100% - 122px); height: calc(100% - 48px); overflow: visible; cursor: crosshair; }
+#plot { inset: 14px 30px 34px 92px; width: calc(100% - 122px); height: calc(100% - 48px); overflow: hidden; cursor: crosshair; }
 #plot path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
 #tip { pointer-events: none; position: absolute; background: #182338; color: white; padding: 8px 12px; font-size: 13px; white-space: pre; border-radius: 8px; }
 #empty { position: absolute; inset: 45% 0 auto; text-align: center; color: #64748b; }
