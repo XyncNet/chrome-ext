@@ -105,30 +105,47 @@
     axes(now);
   }
 
-  function addLine(line, cell, index) {
+  function addLine(line, book, editable) {
     const color = line.sell ? '#df344b' : '#009568';
-    const dash = dashes[index % dashes.length];
-    line.visible = true;
+    const dash = dashes[book.index % dashes.length];
     line.group = svg($('plot'), 'g', { stroke: color });
     const stroke = { 'stroke-width': 2.3, 'stroke-dasharray': dash || 'none' };
     line.path = svg(line.group, 'path', stroke);
     line.tail = svg(line.group, 'path', stroke);
     line.dot = svg(line.group, 'path', { 'stroke-width': 8 });
-    const button = cell.appendChild(document.createElement('button'));
-    button.className = line.sell ? 'sell' : 'buy';
+    const cell = line.sell ? book.sell : book.buy;
+    const controls = cell.appendChild(el('div', 'controls'));
+    const button = controls.appendChild(el('button', 'quote'));
+    button.classList.add(line.sell ? 'sell' : 'buy');
     button.title = 'Скрыть или показать линию';
-    button.setAttribute('aria-pressed', 'true');
+    function visible(show) {
+      line.visible = show;
+      line.group.style.display = show ? '' : 'none';
+      button.setAttribute('aria-pressed', String(show));
+    }
+    visible(line.visible);
     const sample = svg(button, 'svg', { width: 36, height: 12 });
     svg(sample, 'path', { d: 'M1 6 H35', stroke: color, 'stroke-width': 3, 'stroke-dasharray': dash || 'none' });
     line.value = button.appendChild(document.createElement('span'));
     line.value.textContent = '—';
     line.time = button.appendChild(document.createElement('time'));
     button.onclick = () => {
-      line.visible = !line.visible;
-      line.group.style.display = line.visible ? '' : 'none';
-      button.setAttribute('aria-pressed', String(line.visible));
+      visible(!line.visible);
       axes();
     };
+    const value = line.limit ? `до ${line.limit}/мин` : 'выкл.';
+    const limit = el(editable ? 'button' : 'span', 'limit', value);
+    const title = `${line.ex} · ${$('pair').selectedOptions[0].text} · ${line.sell ? 'Продажа' : 'Покупка'}`;
+    limit.title = line.parse_size === null ? 'Автоматический режим' : 'Лимит загрузки с разбором всех условий';
+    if (editable) {
+      limit.setAttribute('aria-label', `${title} · Изменить лимит · ${value}`);
+      limit.title += ' · Изменить лимит';
+      limit.onclick = () => editSize(line, title);
+    }
+    controls.append(limit);
+    book.limit += line.limit;
+    book.total.textContent = book.limit ? `до ${book.limit}/мин` : 'выкл.';
+    book.total.title = 'Лимит объявлений по обеим сторонам';
     lines.set(key(line), line);
   }
 
@@ -139,6 +156,34 @@
   });
   const { el } = editor;
   let highlighted;
+
+  function editSize(line, title) {
+    const dialog = $('size'), input = $('amount'), form = dialog.querySelector('form');
+    $('size-title').textContent = title;
+    $('size-error').textContent = '';
+    input.value = line.parse_size ?? '';
+    $('cancel').onclick = () => dialog.close();
+    dialog.oncancel = e => { if (form.inert) e.preventDefault(); };
+    form.onsubmit = async e => {
+      e.preventDefault();
+      form.inert = true;
+      $('save').textContent = 'Сохранение…';
+      $('size-error').textContent = '';
+      const { error } = await editor.api('/Admin/ads-parse-size', {
+        ex_id: line.ex_id, side_id: line.side_id, parse_size: input.value === '' ? null : input.valueAsNumber,
+      });
+      form.inert = false;
+      $('save').textContent = 'Сохранить';
+      if (error) {
+        $('size-error').textContent = error;
+        return;
+      }
+      dialog.close();
+      connect($('pair').value);
+    };
+    dialog.showModal();
+    input.select();
+  }
 
   function highlight(card) {
     if (highlighted === card) return;
@@ -162,6 +207,8 @@
       ad.card.remove();
       book.ads.delete(id);
     }
+    const count = book.ads.size ? ` · свежих ${book.ads.size}` : '';
+    if (book.count.textContent !== count) book.count.textContent = count;
     if (!book.ads.size) book.list.dataset.empty = book.pending ? 'Загрузка…' : 'За последнюю минуту объявлений нет';
   }
 
@@ -205,12 +252,15 @@
     book.pending = null;
     book.button.removeAttribute('aria-busy');
     book.ads.clear();
+    book.count.textContent = '';
     book.list.replaceChildren();
   }
 
   function exchange(line) {
     const row = $('rows').insertRow();
     const button = row.appendChild(el('th')).appendChild(el('button', 'expand', line.ex));
+    const total = el('span'), count = el('span');
+    button.appendChild(el('small')).append(total, count);
     const panel = $('rows').insertRow();
     panel.className = 'details';
     panel.hidden = true;
@@ -223,7 +273,7 @@
     message.setAttribute('role', 'status');
     const list = cell.appendChild(el('div', 'list'));
     const book = { id: line.ex_id, sell: row.insertCell(), buy: row.insertCell(), index: books.size,
-      button, panel, list, message, ads: new Map() };
+      button, total, count, limit: 0, panel, list, message, ads: new Map() };
     button.onclick = () => toggle(book, panel.hidden);
     books.set(book.id, book);
     return book;
@@ -251,12 +301,14 @@
     clearBooks();
     $('plot').replaceChildren();
     $('quotes').hidden = !data.lines.length;
+    const hidden = new Set([...lines].filter(([, line]) => !line.visible).map(([id]) => id));
     lines.clear();
     origin = serverTime();
     base = range = undefined;
     for (const line of data.lines.sort((a, b) => a.ex.localeCompare(b.ex))) {
       const book = books.get(line.ex_id) ?? exchange(line);
-      addLine(line, line.sell ? book.sell : book.buy, book.index);
+      line.visible = !hidden.has(key(line));
+      addLine(line, book, data.can_edit_size);
     }
     for (const id of opened) if (books.has(id)) toggle(books.get(id), true);
     refresh();

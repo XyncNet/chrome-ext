@@ -40,6 +40,20 @@
       </table>
     </section>
   </main>
+  <dialog id="size" aria-labelledby="size-title">
+    <form>
+      <h2 id="size-title"></h2>
+      <label for="amount">Лимит объявлений в минуту</label>
+      <input id="amount" type="number" min="1" max="32767" placeholder="Авто" autofocus>
+      <p>Укажите число, чтобы разбирать условия всех загруженных объявлений.
+        Пустое поле включает «Авто» — одна страница для пар со своими объявлениями, для остальных загрузка отключена.</p>
+      <div id="size-error" role="alert"></div>
+      <footer>
+        <button type="button" id="cancel">Отмена</button>
+        <button id="save">Сохранить</button>
+      </footer>
+    </form>
+  </dialog>
   <script src="env.js"></script>
   <script src="ad-editor.js"></script>
   <script src="ads.js"></script>
