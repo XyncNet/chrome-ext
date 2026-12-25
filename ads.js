@@ -132,28 +132,133 @@
     lines.set(key(line), line);
   }
 
+  const books = new Map();
+  const editor = createAdEditor({
+    render: renderAd,
+    reload: () => { for (const book of books.values()) if (!book.panel.hidden) load(book); },
+  });
+  const { el } = editor;
+  let highlighted;
+
+  function highlight(card) {
+    if (highlighted === card) return;
+    highlighted?.classList.remove('highlight');
+    highlighted = card;
+    card?.classList.add('highlight');
+  }
+
+  function renderAd(ad) {
+    ad.card.dataset.id = ad.id;
+    const title = el('div', 'ad-title');
+    title.append(el('strong', '', ad.nick), el('b', ad.sell ? 'sell' : 'buy',
+      (ad.sell ? 'Продажа ' : 'Покупка ') + price.format(ad.price)), el('span', '', ad.limits), el('small', '', '#' + ad.id));
+    ad.card.replaceChildren(title);
+    editor.decorate(title, ad);
+  }
+
+  function expire(book, now) {
+    for (const [id, ad] of book.ads) {
+      if (ad.upd > now - 60) continue;
+      ad.card.remove();
+      book.ads.delete(id);
+    }
+    if (!book.ads.size) book.list.dataset.empty = book.pending ? 'Загрузка…' : 'За последнюю минуту объявлений нет';
+  }
+
+  async function load(book) {
+    book.button.setAttribute('aria-busy', 'true');
+    book.message.textContent = '';
+    const pending = book.pending = editor.api(`/ext/recent-ads?ex_id=${book.id}&pair_id=${$('pair').value}`);
+    expire(book, serverTime());
+    const { data, error } = await pending;
+    if (book.pending !== pending || !book.panel.isConnected) return;
+    book.pending = null;
+    book.button.removeAttribute('aria-busy');
+    book.next = serverTime() + 10;
+    if (error) {
+      book.message.textContent = error;
+    } else {
+      const ads = new Map();
+      for (const row of data) {
+        const prev = book.ads.get(row.id);
+        // Reuse the card (and any pending action) while a poll returns the same listing.
+        const signature = JSON.stringify(row);
+        let ad = prev;
+        if (!prev || (!prev.busy && (prev.signature !== signature || prev.err))) {
+          ad = { ...row, ...row.parse, signature, known: true, card: prev?.card ?? el('article', 'ad') };
+          renderAd(ad);
+        }
+        ads.set(ad.id, ad);
+      }
+      book.ads = ads;
+      const cards = [...ads.values()].map(ad => ad.card);
+      if (cards.length !== book.list.childElementCount || cards.some((c, i) => book.list.children[i] !== c))
+        book.list.replaceChildren(...cards);
+    }
+    expire(book, serverTime());
+  }
+
+  function toggle(book, open) {
+    book.panel.hidden = !open;
+    book.button.setAttribute('aria-expanded', String(open));
+    if (open) return load(book);
+    book.pending = null;
+    book.button.removeAttribute('aria-busy');
+    book.ads.clear();
+    book.list.replaceChildren();
+  }
+
+  function exchange(line) {
+    const row = $('rows').insertRow();
+    const button = row.appendChild(el('th')).appendChild(el('button', 'expand', line.ex));
+    const panel = $('rows').insertRow();
+    panel.className = 'details';
+    panel.hidden = true;
+    panel.id = 'book-' + line.ex_id;
+    button.setAttribute('aria-controls', panel.id);
+    button.setAttribute('aria-expanded', 'false');
+    const cell = panel.insertCell();
+    cell.colSpan = 3;
+    const message = cell.appendChild(el('div', 'message'));
+    message.setAttribute('role', 'status');
+    const list = cell.appendChild(el('div', 'list'));
+    const book = { id: line.ex_id, sell: row.insertCell(), buy: row.insertCell(), index: books.size,
+      button, panel, list, message, ads: new Map() };
+    button.onclick = () => toggle(book, panel.hidden);
+    books.set(book.id, book);
+    return book;
+  }
+
+  function match(book, line, id) {
+    const ad = book.ads.get(id);
+    return ad?.sell === line.sell && ad.upd > serverTime() - 60 ? ad : null;
+  }
+
+  function clearBooks() {
+    editor.closeFix();
+    highlight(null);
+    books.clear();
+    $('rows').replaceChildren();
+  }
+
   function snapshot(data) {
     clockOffset = Number.isFinite(data.now) ? data.now - Date.now() / 1000 : 0;
     $('tip').hidden = true;
     $('pair').replaceChildren(...Object.entries(data.pairs).sort((a, b) => a[1].localeCompare(b[1]))
       .map(([id, name]) => new Option(name, id, false, +id === data.pair_id)));
     $('pair').disabled = !data.pair_id;
-    $('rows').replaceChildren();
+    const opened = new Set([...books.values()].filter(b => !b.panel.hidden).map(b => b.id));
+    clearBooks();
     $('plot').replaceChildren();
     $('quotes').hidden = !data.lines.length;
     lines.clear();
     origin = serverTime();
     base = range = undefined;
-    const rows = new Map();
     for (const line of data.lines.sort((a, b) => a.ex.localeCompare(b.ex))) {
-      if (!rows.has(line.ex_id)) {
-        const row = $('rows').insertRow();
-        row.appendChild(document.createElement('th')).textContent = line.ex;
-        rows.set(line.ex_id, { sell: row.insertCell(), buy: row.insertCell(), index: rows.size });
-      }
-      const row = rows.get(line.ex_id);
-      addLine(line, line.sell ? row.sell : row.buy, row.index);
+      const book = books.get(line.ex_id) ?? exchange(line);
+      addLine(line, line.sell ? book.sell : book.buy, book.index);
     }
+    for (const id of opened) if (books.has(id)) toggle(books.get(id), true);
     refresh();
     if (!data.pair_id) {
       $('empty').hidden = false;
@@ -164,39 +269,80 @@
   function receive(data) {
     if (data.pairs) return snapshot(data);
     const line = lines.get(key(data));
-    if (!line || !Number.isFinite(data.tick[1]) || line.ticks.at(-1)?.[1] === data.tick[1]) return;
+    if (!line || !Number.isFinite(data.tick[1])) return;
+    const last = line.ticks.at(-1);
+    if (last && (last[0] > data.tick[0] || (last[1] === data.tick[1] && last[2] === data.tick[2]))) return;
+    const book = books.get(line.ex_id);
+    if (!book.panel.hidden && !book.pending && !book.ads.has(data.tick[2])) {
+      book.next = Math.min(book.next, serverTime() + 1);
+    }
     line.ticks.push(data.tick);
     line.low = undefined;
     refresh();
   }
 
-  $('plot').onpointermove = (e) => {
+  function hit(e) {
     if (!range) return;
     const { start, end, min, max } = range;
     const rect = $('plot').getBoundingClientRect();
-    let best = Infinity, text;
     const cursor = start + (e.clientX - rect.left) * (end - start) / rect.width;
-    for (const l of lines.values()) {
-      if (!l.visible) continue;
-      const tick = l.ticks.findLast(([at]) => at <= cursor);
+    let best;
+    for (const line of lines.values()) {
+      if (!line.visible) continue;
+      const tick = line.ticks.findLast(([at]) => at <= cursor);
       if (!tick) continue;
-      const [at, rate] = tick;
+      const [at, rate, id] = tick;
       const y = rect.top + rect.height * (max - rate) / (max - min);
       const dist = Math.abs(y - e.clientY);
-      if (dist >= best) continue;
-      best = dist;
-      text = `${l.ex} · ${l.sell ? 'Продажа' : 'Покупка'}   ${price.format(rate)}\n${dateTime(at)}`;
+      if (dist > 45 || (best && dist > best.dist)) continue;
+      const book = books.get(line.ex_id);
+      const ad = match(book, line, id);
+      if (best?.dist === dist && (best.ad || !ad)) continue;
+      best = { line, at, rate, id, book, ad, dist };
     }
+    return best;
+  }
+
+  $('plot').onpointermove = (e) => {
+    const point = hit(e);
+    highlight(point?.ad?.card);
+    $('plot').style.cursor = point && (point.ad || point.book.panel.hidden) ? 'pointer' : '';
     const tip = $('tip');
-    tip.hidden = best > 45;
-    if (tip.hidden) return;
-    tip.textContent = text;
+    tip.hidden = !point;
+    if (!point) return;
+    const { line, at, rate, ad } = point;
+    tip.textContent = `${line.ex} · ${line.sell ? 'Продажа' : 'Покупка'}   ${price.format(rate)}\n${dateTime(at)}`;
+    if (ad) tip.textContent += '\n' + ad.nick;
     const box = $('chart').getBoundingClientRect();
     tip.style.left = Math.min(box.width - tip.offsetWidth, e.clientX - box.left + 14) + 'px';
     tip.style.top = Math.max(0, e.clientY - box.top - tip.offsetHeight - 10) + 'px';
   };
-  $('plot').onpointerleave = () => { $('tip').hidden = true; };
-  setInterval(refresh, 1000);
+  $('plot').onpointerleave = () => {
+    $('tip').hidden = true;
+    highlight(null);
+  };
+  $('plot').onclick = async (e) => {
+    const point = hit(e);
+    if (!point) return;
+    const { book, line, id } = point;
+    if (book.panel.hidden) await toggle(book, true);
+    else if (book.pending) await book.pending;
+    if (!book.panel.isConnected || book.panel.hidden) return;
+    const ad = match(book, line, id);
+    if (!ad) return;
+    ad.card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    ad.card.animate([{ backgroundColor: '#ffe7a3' }, { backgroundColor: 'transparent' }], 2200);
+  };
+  setInterval(() => {
+    refresh();
+    if (document.hidden) return;
+    const now = serverTime();
+    for (const book of books.values()) {
+      if (book.panel.hidden) continue;
+      expire(book, now);
+      if (!book.pending && !editor.editing && now >= book.next) load(book);
+    }
+  }, 1000);
   new ResizeObserver(() => { if (lines.size) axes(); }).observe($('chart'));
 
   function status(text, kind = '') {
@@ -271,6 +417,7 @@
   }
 
   $('pair').onchange = () => {
+    clearBooks();
     lines.clear();
     range = undefined;
     $('quotes').hidden = $('tip').hidden = true;
