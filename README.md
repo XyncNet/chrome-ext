@@ -1,6 +1,6 @@
 # Xync Agent Setter
 
-Chrome-расширение для партнёров Xync: предоставить Xync-боту временное управление собственным аккаунтом Bybit, HTX, OKX или Poloniex.
+Chrome-расширение для партнёров Xync: предоставить Xync-боту временное управление собственным аккаунтом Bybit, HTX, OKX, Binance или Poloniex.
 
 ## Установка в Chrome (режим разработчика)
 
@@ -41,8 +41,8 @@ Chrome-расширение для партнёров Xync: предостави
 
 ## Использование
 
-1. Войдите в свой аккаунт на [bybit.com](https://www.bybit.com), [htx.com](https://www.htx.com), [okx.cab](https://www.okx.cab) или [poloniex.com](https://www.poloniex.com).
-2. На HTX и Poloniex дополнительно откройте раздел P2P — это нужно, чтобы расширение перехватило запрос профиля (не открыт — откроет само).
+1. Войдите в свой аккаунт на [bybit.com](https://www.bybit.com), [htx.com](https://www.htx.com), [okx.cab](https://www.okx.cab), [binance.com](https://p2p.binance.com) или [poloniex.com](https://www.poloniex.com).
+2. На HTX, Poloniex и Binance дополнительно откройте раздел P2P — это нужно, чтобы расширение перехватило запрос страницы (не открыт — откроет само).
 3. Нажмите на иконку расширения на панели инструментов.
 4. Нажмите кнопку отправки. При успехе отобразится статус и, если применимо, дата истечения.
 5. Если backend запросит API-ключи (key / secret / 2FA) — введите их в появившиеся поля и нажмите ещё раз.

@@ -375,6 +375,52 @@ btn.addEventListener('click', async () => {
         auth: { headers: { authorization, devid }, ...extra, device: { devid, pub: device.pub, sec: device.sec } },
         profile: { rname: p['realName'], nick: p['nickName'], cc: p['countryId'] },
       };
+    } else if (host === 'p2p.binance.com' || host === 'www.binance.com') {
+      // Binance: the session is the httpOnly `p20t` cookie (of .binance.com, one for both hosts) plus the page's
+      // `csrftoken` and device headers, kept by background.js off its latest call — none yet: open P2P to make one.
+      const site = 'https://p2p.binance.com/';
+      const cookies = {};
+      const names = ['p20t', 'cr00', 'd1og', 'r2o1', 'f30l', 'logined', 'bnc-uuid', 'aws-waf-token', 'BNC_FV_KEY', 'BNC-Location'];
+      for (const name of names) {
+        const c = await chrome.cookies.get({ url: site, name });
+        if (c) cookies[name] = c.value;
+      }
+      if (!cookies.p20t) return fail('Cookie "p20t" not found — войдите в Binance');
+      let { binanceHeaders } = await chrome.storage.session.get('binanceHeaders');
+      if (!binanceHeaders) {
+        statusEl.textContent = 'Открываю P2P Binance…';
+        await chrome.tabs.update(tab.id, { url: `${site}en/fiatOrder` });
+        for (let i = 0; !binanceHeaders && i < 50; i++) {
+          await new Promise((r) => setTimeout(r, 400));
+          ({ binanceHeaders } = await chrome.storage.session.get('binanceHeaders'));
+        }
+        if (!binanceHeaders) throw new Error('Не удалось перехватить запрос Binance — войдите в аккаунт и повторите');
+      }
+      const keep = ['csrftoken', 'device-info', 'bnc-uuid', 'fvideo-id', 'fvideo-token', 'clienttype', 'x-passthrough-token',
+        'lang', 'c2ctype', 'bnc-location', 'bnc-time-zone', 'user-agent'];
+      const headers = Object.fromEntries(keep.filter((k) => binanceHeaders[k]).map((k) => [k, binanceHeaders[k]]));
+      const { 'user-agent': _, ...sent } = headers; // the browser sets its own user-agent
+      const get = async (path, body) => {
+        const init = body && { method: 'POST', body: JSON.stringify(body) };
+        const res = await fetch(`${site}bapi/${path}`, {
+          ...init, credentials: 'include', headers: { ...sent, 'content-type': 'application/json' },
+        });
+        const json = await res.json();
+        if (!json['data']) throw new Error(`Binance ${path}: ${json['message'] || 'code ' + json['code']} — войдите в аккаунт`);
+        return json['data'];
+      };
+      // the account's numeric id is the agent's uid (P2P knows its users by another one, `userNo`)
+      const user = await get('accounts/v1/private/account/get-user-base-info');
+      const p2p = await get('c2c/v1/private/c2c/user/base-detail', {});
+      // P2P shows the real name to some accounts only; the KYC status always has it
+      const { fillInfo } = await get('kyc/v2/private/certificate/user-kyc/current-kyc-status', {});
+      const rname = p2p['kycFullName'] || [fillInfo?.firstName, fillInfo?.lastName].filter(Boolean).join(' ');
+      payload = {
+        host: 'binance.com', // the exchange's host in Xync, whichever of its two the page is on
+        uid: Number(user['userId']),
+        auth: { cookies, headers, ...extra },
+        profile: { rname, nick: p2p['nickname'], email: user['email'], cc: p2p['countryCode'] },
+      };
     } else if (host === 'www.mexc.com') {
       // MEXC: the web-session token is the u_id cookie; requests are also tagged
       // with a device fingerprint that lives in the x-mxc-fingerprint cookie and
@@ -432,7 +478,7 @@ btn.addEventListener('click', async () => {
 
     // Настройка Bybit-агента (2FA → API-ключ): сервер выслал код — показываем поле ввода (дальше —
     // /public/agent-code). Нет шага — прячем блок; err — почему автонастройка не вышла.
-    gaCtx = { host, uid: payload.uid };
+    gaCtx = { host: payload.host, uid: payload.uid };
     if (code) showCode(code);
     else gaBox.hidden = true;
     if (err) egressNote += ` · ✗ настройка: ${err}`;

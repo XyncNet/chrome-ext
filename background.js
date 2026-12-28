@@ -1,6 +1,6 @@
 // The Xync API's host is `ENV.API` (env.js): content.js and the panel reach it via this worker's `api()`.
 importScripts('env.js');
-const ALLOWED_HOSTS = ['www.bybit.com', 'www.htx.com', 'www.poloniex.com', 'www.mexc.com', 'www.okx.cab'];
+const ALLOWED_HOSTS = ['www.bybit.com', 'www.htx.com', 'www.poloniex.com', 'www.mexc.com', 'www.okx.cab', 'p2p.binance.com', 'www.binance.com'];
 
 // --- Прокси агента для захвата сессии биржи ---
 // Akamai Bot Manager привязывает куку _abck к IP, на котором она снята. api-клиент ходит на биржу
@@ -119,6 +119,18 @@ chrome.webRequest.onBeforeSendHeaders.addListener(
     if (headers.vtoken && headers['polo-fingerprint']) chrome.storage.session.set({ poloHeaders: headers });
   },
   { urls: ['https://www.poloniex.com/proxy/sapi/*'] },
+  ['requestHeaders', 'extraHeaders']
+);
+
+// Binance: its cookies are the session, but a private call also wants the page's `csrftoken` and device headers, which
+// its JS computes: we keep the latest full set for the panel.
+chrome.webRequest.onBeforeSendHeaders.addListener(
+  (details) => {
+    const headers = {};
+    for (const h of details.requestHeaders || []) headers[h.name.toLowerCase()] = h.value;
+    if (headers.csrftoken && headers['device-info']) chrome.storage.session.set({ binanceHeaders: headers });
+  },
+  { urls: ['https://p2p.binance.com/bapi/*', 'https://www.binance.com/bapi/*'] },
   ['requestHeaders', 'extraHeaders']
 );
 
