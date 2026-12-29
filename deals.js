@@ -32,10 +32,11 @@
     return res;
   }
 
+  const tail = new IntersectionObserver(([e]) => e.isIntersecting && more(), { root: $('list'), rootMargin: '300px' });
+
   async function more() {
-    $('more').disabled = true;
+    tail.disconnect();
     const { data } = await api(`/ext/deals?limit=${PAGE}${last ? `&before=${last}` : ''}${maker}`);
-    $('more').disabled = false;
     if (!data) return;
     $('note').textContent = data.length || last ? '' : 'Сделок нет';
     for (const d of data) {
@@ -55,7 +56,8 @@
       row.onclick = () => chat(d, row);
     }
     last = data.at(-1)?.id ?? last;
-    $('more').hidden = data.length < PAGE;
+    // The next page once the bottom comes into view: observed anew after each one, as it may still be in view.
+    if (data.length === PAGE) tail.observe($('more'));
   }
 
   // A file of the chat: a picture in place, anything else a link.
@@ -91,6 +93,5 @@
     $('msgs').scrollTop = $('msgs').scrollHeight;
   }
 
-  $('more').onclick = more;
   more();
 })();

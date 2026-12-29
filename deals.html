@@ -6,6 +6,7 @@
   <style>
     body { display: flex; height: 100vh; margin: 0; font: 13px/1.4 system-ui, sans-serif; color: #111; }
     #list { flex: none; max-width: 70%; overflow-y: auto; border-right: 1px solid #e5e7eb; }
+    #more { height: 1px; }
     #chat { flex: 1; display: flex; flex-direction: column; min-width: 0; }
     #note { padding: 8px 12px; color: #dc2626; overflow-wrap: anywhere; }
     #note:empty { display: none; }
@@ -40,7 +41,7 @@
       <thead><tr><th>Когда</th><th>Биржа</th><th>Агент</th><th></th><th>Сумма</th><th>Крипта</th><th>Контрагент</th><th>Статус</th><th>💬</th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
-    <button id="more">Ещё</button>
+    <div id="more"></div>
   </div>
   <div id="chat">
     <div id="head"></div>
