@@ -83,7 +83,7 @@
     $('msgs').replaceChildren(
       ...data.map((m) => {
         const box = el('div', `msg${m.ours ? ' ours' : ''}`, m.txt ?? '');
-        box.prepend(el('time', '', [m.ours ? d.agent : d.peer, m.at && when(m.at)].filter(Boolean).join(' · ')));
+        box.prepend(el('time', '', [m.ours ? d.agent : d.peer, m.at && when(m.at), m.ours && (m.read ? '✓✓' : '✓')].filter(Boolean).join(' · ')));
         if (m.file) file(m, box);
         return box;
       }),
