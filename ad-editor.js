@@ -99,7 +99,14 @@ function createAdEditor({ render, reload, report = () => {}, gone }) {
     }
     // Our agents' deals with the ad's maker, in the deals' window (deals.js)
     const query = new URLSearchParams({ host: ad.host, ad: ad.id, nick: ad.nick });
-    cell.appendChild(el('button', '', 'сделки')).onclick = () => chrome.runtime.sendMessage({ deals: `?${query}` });
+    const deals = cell.appendChild(el('button', '', 'сделки'));
+    deals.onclick = () => chrome.runtime.sendMessage({ deals: `?${query}` });
+    if (ad.deals) {
+      const [ok, total] = ad.deals; // null: none with this maker
+      const count = cell.appendChild(el('i', '', `${ok}/${total}`));
+      count.onclick = deals.onclick;
+      count.title = deals.title = `Сделок с мейкером: успешных ${ok}, всего ${total}`;
+    }
     const checked = cell.appendChild(el('time', '', ago(Date.now() / 1000 - ad.upd)));
     checked.title = `Сверено с биржей ${new Date(ad.upd * 1000).toLocaleString()}`;
     if (ad.err) cell.appendChild(el('b', '', ad.err));

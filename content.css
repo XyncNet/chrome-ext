@@ -202,6 +202,23 @@ table:has(.xync-tags) tr.xync-tags > td {
   vertical-align: top;
 }
 
+/* How many deals our agents had with the ad's maker, completed/all: a badge over the top right corner of the button
+   before it. In the flow, so that a long one moves the age and doesn't cover it. */
+.xync-tags.source i {
+  position: relative;
+  top: -7px;
+  display: inline-block;
+  margin: 0 8px 0 -16px;
+  padding: 0 4px;
+  border-radius: 7px;
+  color: #fff;
+  background: var(--xync-accent);
+  font: 600 10px/14px var(--xync-font);
+  white-space: nowrap;
+  vertical-align: top;
+  cursor: pointer;
+}
+
 .xync-tags.source time {
   margin-right: 8px;
   color: var(--xync-text);
