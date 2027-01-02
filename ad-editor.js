@@ -285,54 +285,48 @@ function createAdEditor({ render, reload, report = () => {}, gone }) {
   }
 
   // The ATMs of an ad with cash by QR (`atm` of ad-tags; null: not such an ad) — required: till one is set the line
-  // says so in red. A click opens their form, the whole list at once: bank, from what sum, how much cash is left, the
-  // rate and how it's set (none: the ad's own).
+  // says so in red. A click opens their form: from what sum and the rate, how it's set (none: the ad's own) — one for
+  // the whole ad; then its banks, each with how much cash is left.
   async function atmForm(anchor, ad) {
     const { pop, note, place } = popover(anchor);
     const { data, error } = await api(`/ext/atm-opts?host=${encodeURIComponent(ad.host)}&id=${ad.id}`);
     note.textContent = error ?? '';
     if (!data) return;
+    const { atms } = data;
     const form = el('form');
     const list = form.appendChild(el('div', 'lines'));
-    const select = (opts, value, none) => {
-      const res = el('select');
-      if (none) res.append(new Option(none, ''));
-      for (const [v, label] of Object.entries(opts)) res.append(new Option(label, v));
-      res.value = value ?? '';
-      return res;
-    };
-    const num = (value, placeholder, step) =>
+    // empty sums are the ad's: its min and max limits (`Offer.replace`), as an empty kind is its rate
+    const num = (value, placeholder, step = 1) =>
       Object.assign(el('input'), { type: 'number', min: 0, step, value: value ?? '', placeholder, title: placeholder });
-    const line = (l = {}) => {
-      const row = list.appendChild(el('div', 'line'));
-      // empty sums are the ad's: its min and max limits (`AtmOffer.replace`), as an empty kind is its rate
-      const [min, amount] = [num(l.min_limit, 'от: мин.', 1), num(l.amount, 'ост.: макс.', 1)];
-      const rate = num(l.rate, 'курс', 'any');
-      const typ = select(data.typs, l.typ, 'курс объявы');
-      typ.onchange = () => {
-        rate.required = !!typ.value; // the rate goes with its kind
-        rate.disabled = !typ.value;
-      };
-      typ.onchange();
-      const drop = el('button', 'drop', '×');
-      drop.type = 'button';
-      drop.onclick = () => row.remove();
-      row.append(select(data.banks, l.pm ?? Object.keys(data.banks)[0]), min, amount, rate, typ, drop);
+    const min = num(atms.min_limit, 'от: мин.');
+    const rate = num(atms.rate, 'курс', 'any');
+    const typ = el('select');
+    typ.append(new Option('курс объявы', ''), ...Object.entries(data.typs).map(([v, label]) => new Option(label, v)));
+    typ.value = atms.typ ?? '';
+    typ.onchange = () => {
+      rate.required = !!typ.value; // the rate goes with its kind
+      rate.disabled = !typ.value;
     };
-    (data.lines.length ? data.lines : [{}]).forEach(line);
-    const more = form.appendChild(el('button', '', '+ банкомат'));
-    more.type = 'button';
-    more.onclick = () => line();
+    typ.onchange();
+    list.appendChild(el('div', 'line')).append(min, rate, typ);
+    const banks = Object.entries(data.banks).map(([pm, name]) => {
+      const on = Object.assign(el('input'), { type: 'checkbox', checked: pm in atms.amounts });
+      const amount = num(atms.amounts[pm], 'ост.: макс.');
+      on.onchange = () => {
+        amount.disabled = !on.checked;
+      };
+      on.onchange();
+      list.appendChild(el('label', 'line')).append(on, amount, name);
+      return { pm, on, amount };
+    });
     form.appendChild(el('button', '', 'OK'));
     form.onsubmit = (e) => {
       e.preventDefault();
-      const lines = [...list.children].map((row) => {
-        const [pm, min, amount, rate, typ] = row.querySelectorAll('select, input');
-        const sum = (input) => (input.value === '' ? null : +input.value);
-        const r = { pm: pm.value, min_limit: sum(min), amount: sum(amount) };
-        return typ.value ? { ...r, rate: +rate.value, typ: typ.value } : r;
-      });
-      save(pop, note, '/ext/atm-offers', { host: ad.host, id: ad.id, lines });
+      const sum = (input) => (input.value === '' ? null : +input.value);
+      const amounts = Object.fromEntries(banks.filter((b) => b.on.checked).map((b) => [b.pm, sum(b.amount)]));
+      const terms = typ.value ? { rate: +rate.value, typ: typ.value } : {};
+      const body = { host: ad.host, id: ad.id, atms: { amounts, min_limit: sum(min), ...terms } };
+      save(pop, note, '/ext/atm-offers', body);
     };
     pop.classList.add('atm');
     pop.replaceChildren(el('i', '', 'Банкоматы'), form, note);

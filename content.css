@@ -353,7 +353,7 @@ table:has(.xync-tags) tr.xync-tags > td {
   font: inherit;
 }
 
-/* The ATMs' form: a line per ATM. */
+/* The ATMs' form: the ad's terms, then a line per bank. */
 .xync-fix.atm {
   max-width: 560px;
 }
